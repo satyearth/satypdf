@@ -1,0 +1,143 @@
+# Progress
+
+## Phase 1 — package foundation and saved notebook access
+
+**Status: complete.**
+
+- [x] Created the `src` package layout and packaging metadata.
+- [x] Added project README, MIT license, `.gitignore`, and contributor guidance.
+- [x] Documented the architecture, Botanical-only design direction, and
+  notebook-environment limitations.
+- [x] Implemented strict export argument parsing, including `.docs` normalization.
+- [x] Implemented saved notebook discovery, validation, extraction, cell-order
+  retention, tagged export-cell exclusion, and lossless saved-output retention.
+- [x] Added automated tests for parser, discovery, and extraction behavior.
+- [x] Investigated active notebook/output retrieval: no portable kernel API
+  exposes unsaved frontend contents; server REST APIs are deployment-specific
+  and require authenticated network access.
+- [x] Run lint and automated tests: `ruff check .` passes; `pytest -q` reports
+  18 passed.
+- [x] Build/install the package in an isolated Python 3.12 virtual environment.
+- [x] Checked dependency resolution with a pip dry run.
+
+No live capture is implemented or claimed. PDF and DOCX renderers, including
+visual output verification, are covered by Phase 2 below.
+
+## Phase 2 — Botanical design engine
+
+**Status: completed and verified in the production showcases.**
+
+- [x] Added the single Botanical V2 design system with paper `#FCFAF5`, forest
+  `#193E32`, sage `#EDEFE7`, terracotta `#B56B4D`, and text `#28382E`; shared
+  page dimensions, margins, typography, spacing, and pagination rules.
+- [x] Bundled Lora, Source Sans 3, and Source Code Pro static fonts with their
+  SIL Open Font License texts and attribution.
+- [x] Added shared syntax highlighting, Markdown/table presentation, saved
+  output classification, image validation, and local MathText rendering.
+- [x] Refined both renderers with title de-duplication, zero SatyPDF branding,
+  subtle page numbers, minimal In/Out labels, monospace code, forest table
+  headers, alternating rows and right-aligned numeric values.
+- [x] Preserved saved cell order and placed every saved code-cell output after
+  its cell without executing code.
+- [x] Added a sample notebook generator and Botanical PDF/DOCX showcase.
+- [x] Compared every original and revised PDF and Microsoft Word showcase page.
+  Fixed Word font substitution, clipped charts and equations, short code cells
+  splitting unnecessarily, and inconsistent table alignment.
+- [x] Embedded Word fonts, aligned page numbering, removed generated captions,
+  and preserved the original chart pixels and attachment descriptions.
+- [x] Checked overflow in both renderers with long wrapped code, a 79-row
+  saved table, and an 85-line traceback.
+- [x] Verified `ruff check .`, `pytest -q` (40 passed), and `pip check`.
+  Built both distribution formats with Hatchling, checked bundled fonts and
+  licenses, and checked dependency resolution with a pip dry run.
+
+## Phase 3 — production PDF
+
+**Status: complete.**
+
+- Searchable code and preserved whitespace, with embedded fonts and licensed
+  glyph fallbacks. Long code wraps with continuation indentation.
+- Saved output order, raster chart fidelity, local SVG, HTML and Markdown
+  tables, and MathText output are covered by regression checks.
+- Wide tables retain every available row and column. Repeated headers and
+  complete tracebacks were checked across pages.
+- The locked export calls stage complete outputs and reject an existing
+  destination even if it appears during rendering. Failed exports clean up
+  staging. Kernel path hints are reported explicitly.
+
+## Phase 4 — production DOCX
+
+**Status: complete.**
+
+- Editable monospace code, text, and tables. Native Office Math for supported
+  fractions, roots and scripts, with raster fallback for other supported TeX.
+- Word layout validated with read-only copies. Application preferences were
+  left unchanged.
+- Visually inspected all 12 pages of the Botanical, analytics and machine
+  learning showcases across PDF and Microsoft Word. Each export has two pages.
+- Actual SatyArt 0.1.0 PNG and SVG exports rendered in both formats. PNG bytes
+  in DOCX and chart pixels in PDF matched the original SatyArt PNG.
+- Windows runtime validation passed all 54 tests in isolated environments.
+  Ruff and pip check passed.
+  Hatchling built both distributions,
+  and a clean installation from the source distribution was verified. The
+  distributions contain the bundled fonts and licenses.
+
+## Phase 5 — platform compatibility
+
+**Status: implemented and verified on the available Windows frontends.**
+
+- Verified all six public export calls in Jupyter Notebook 7.6.5, JupyterLab
+  4.6.6, and VS Code 1.149.0 with Jupyter 2025.9.1.
+- Verified a same-directory rename with an existing JupyterLab kernel. It
+  rejected unsaved outputs and exported them after a frontend save.
+- Added saved-file diagnostics for hosted Colab and Kaggle kernels. Colab's
+  published IPython and IPykernel pins passed the local dependency and adapter
+  checks. Hosted sessions were unavailable for verification.
+- Passed 63 tests in each Windows environment. Ruff and `pip check` passed.
+  PDF and Word renderings matched the Phase 4 reference pixel for pixel.
+
+Linux and macOS are unverified. Frontend-only changes and live outputs are
+outside the saved-file workflow. See the [compatibility matrix](COMPATIBILITY.md)
+for the tested scope.
+
+## Phase 6 — release preparation
+
+**Status: ready for publication with approval.** The Pillow blocker was
+resolved by requiring Python 3.11 or later and `Pillow>=13.0.0,<14`.
+All four supported Windows environments passed 69 tests, `pip check`
+and `pip-audit`. Ruff and Twine passed. Both rebuilt distributions reject
+Python 3.10, and all six public calls passed from a clean wheel installation.
+[Security review](SECURITY.md)
+
+- Restricted raster decoder choice, bounded HTML table expansion, and added
+  diagnostics for malformed notebook structures. The export API, design and
+  verified reference documents remain in place.
+- Added synthetic notebook fixtures for the three showcases, PDF and Word
+  previews, a public README and the changelog. Reused existing approved renders.
+- Validated the Windows runtimes, wheel and source distribution, and installed
+  wheel API. Linux, macOS and hosted notebook sessions remain unverified.
+- PyPI's JSON and Simple endpoints for `satypdf` returned HTTP 404 during the
+  check. Availability is provisional until upload. The configured GitHub
+  repository returned HTTP 404 to an unauthenticated request.
+
+With permission, confirm the GitHub destination, commit the reviewed files,
+push the intended branch and `v0.1.0` tag, and create the GitHub release with
+the changelog and validated artifacts. Recheck the PyPI name, configure
+Trusted Publishing, publish those same artifacts, and verify installation
+from PyPI in a clean environment.
+
+### Final pre-publication audit
+
+- Completed the master blueprint and audited the publication candidates,
+  release distributions and local Git configuration. Removed disposable QA
+  output, logs and caches. Preserved the approved showcases and test fixtures.
+- Ran the complete suite and refreshed `pip-audit` for the supported reference
+  runtimes. Ruff, `pip check`, and Twine passed. The saved notebook behavior and
+  renderers did not change during cleanup.
+- **GitHub blocked pending destination and author identity confirmation.** The
+  configured remote returned HTTP 404 to an anonymous request. A repo-local
+  GitHub noreply address is recommended if the author email should stay private.
+- **PyPI artifacts ready.** The public name lookup returned HTTP 404. PyPI
+  determines name availability at publication, which still needs approval.
+
