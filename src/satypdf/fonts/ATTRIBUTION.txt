@@ -1,0 +1,23 @@
+Bundled static font instances
+=============================
+
+The following Botanical family fonts are static instances made from the SIL
+Open Font License variable fonts distributed by Google Fonts:
+
+- Botanical Serif: Lora
+  Copyright 2011 The Lora Project Authors. Reserved font name: Lora.
+- Botanical Sans: Source Sans 3
+  Copyright 2010-2020 Adobe. Reserved font name: Source.
+- Botanical Mono: Source Code Pro
+  Copyright 2010, 2012 Adobe. Reserved font name: Source.
+
+The family names in the modified font metadata are Botanical Serif, Botanical
+Sans, and Botanical Mono so the source fonts' reserved names remain unchanged.
+The complete license for each family is included beside its font files.
+
+The upstream variable font sources are available in Google Fonts:
+
+- https://github.com/google/fonts/tree/main/ofl/lora
+- https://github.com/google/fonts/tree/main/ofl/sourcesans3
+- https://github.com/google/fonts/tree/main/ofl/sourcecodepro
+
