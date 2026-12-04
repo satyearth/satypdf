@@ -1,0 +1,169 @@
+"""Conservative resolution of saved notebook paths."""
+
+import os
+import warnings
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+from IPython import get_ipython
+from nbformat import NotebookNode
+
+from satypdf.arguments import validate_local_path
+from satypdf.errors import (
+    NotebookAmbiguousError,
+    NotebookNotFoundError,
+    UnsupportedFormatError,
+)
+from satypdf.extraction import read_saved_notebook
+from satypdf.notebook_context import KernelContext, kernel_context, verify_snapshot
+
+NOTEBOOK_PATH_ENV = "SATYPDF_NOTEBOOK_PATH"
+
+
+@dataclass(frozen=True)
+class NotebookSource:
+    path: Path
+    snapshot: NotebookNode | None = None
+
+
+def detect_notebook_path(
+    path: str | Path | None = None,
+    *,
+    cwd: str | Path | None = None,
+    environ: Mapping[str, str] | None = None,
+) -> Path:
+    """Resolve a saved notebook without guessing among multiple candidates."""
+    return discover_notebook(path, cwd=cwd, environ=environ).path
+
+
+def discover_notebook(
+    path: str | Path | None = None,
+    *,
+    cwd: str | Path | None = None,
+    environ: Mapping[str, str] | None = None,
+) -> NotebookSource:
+    environment = os.environ if environ is None else environ
+    base = Path.cwd() if cwd is None else Path(cwd).expanduser()
+    if path is not None:
+        return NotebookSource(_validated_path(Path(path).expanduser(), base))
+
+    shell = get_ipython()
+    configured_path = environment.get(NOTEBOOK_PATH_ENV)
+    if configured_path is not None:
+        if not configured_path.strip():
+            raise NotebookNotFoundError(
+                f"{NOTEBOOK_PATH_ENV} is set but does not contain a path."
+            )
+        selected = _validated_path(Path(configured_path).expanduser(), base)
+        if getattr(shell, "kernel", None) is not None:
+            warnings.warn(
+                f"Using the explicitly selected saved notebook at {selected}. "
+                "Changes and outputs that exist only in an editor are unavailable.",
+                RuntimeWarning,
+                stacklevel=3,
+            )
+        return NotebookSource(selected)
+
+    if (context := kernel_context(shell, environment)) is not None:
+        return _from_kernel(context, base, environment.get("JPY_SESSION_NAME"))
+
+    candidates = _nearby_notebooks(base)
+    if not candidates:
+        raise NotebookNotFoundError(
+            "No saved .ipynb notebook was found. Save the notebook or set "
+            f"{NOTEBOOK_PATH_ENV}."
+        )
+    if len(candidates) > 1:
+        paths = ", ".join(str(candidate) for candidate in candidates)
+        raise NotebookAmbiguousError(
+            f"More than one notebook was found in {base}: {paths}. Set {NOTEBOOK_PATH_ENV}."
+        )
+    return NotebookSource(_validated_path(candidates[0], base))
+
+
+def _from_kernel(
+    context: KernelContext, base: Path, session_hint: str | None
+) -> NotebookSource:
+    if context.platform in {"Google Colab", "Kaggle"}:
+        raise NotebookNotFoundError(
+            f"{context.platform} does not provide a verified local path to the active notebook. "
+            "Save or download an .ipynb with outputs, make that file available locally, "
+            f"and set {NOTEBOOK_PATH_ENV} to it. Live editor content is unavailable."
+        )
+
+    selected = context.editor_path
+    renamed = False
+    if selected is None:
+        hint = context.launch_hint
+        if not isinstance(hint, str) or not Path(hint).is_absolute():
+            raise NotebookNotFoundError(
+                f"{context.platform} did not provide a reliable local notebook path. "
+                f"Save the notebook and set {NOTEBOOK_PATH_ENV} to its path."
+            )
+        selected = Path(hint)
+        if (
+            context.platform == "VS Code Jupyter"
+            and session_hint
+            and Path(session_hint).is_absolute()
+            and Path(session_hint) != selected
+        ):
+            raise NotebookAmbiguousError(
+                f"Editor and kernel launch paths disagree. Set {NOTEBOOK_PATH_ENV} "
+                "to the intended saved notebook."
+            )
+        validate_local_path(selected)
+        if not selected.exists() and context.cell_id and context.executing_code is not None:
+            siblings = _nearby_notebooks(selected.parent)
+            if len(siblings) != 1 or siblings[0].is_symlink():
+                raise NotebookNotFoundError(
+                    "The original notebook path is missing, possibly because it was renamed. "
+                    f"Save and restart its kernel, or set {NOTEBOOK_PATH_ENV}."
+                )
+            selected = siblings[0]
+            renamed = True
+
+    if context.executing_code is not None and context.cell_id is None and not context.editor_path:
+        raise NotebookNotFoundError(
+            "The kernel provided a launch path without current notebook identity. "
+            f"Save the notebook and set {NOTEBOOK_PATH_ENV} to the intended file."
+        )
+
+    canonical = _validated_path(selected, base)
+    _, snapshot = read_saved_notebook(canonical)
+    verify_snapshot(snapshot, context)
+    reason = "a matching saved cell after a rename" if renamed else "the kernel's path hint"
+    warnings.warn(
+        f"Using the saved notebook at {canonical} from {reason}. "
+        "Unsaved editor changes and outputs cannot be checked completely. "
+        "Save the active notebook with its outputs before exporting.",
+        RuntimeWarning,
+        stacklevel=4,
+    )
+    return NotebookSource(canonical, snapshot)
+
+
+def _nearby_notebooks(base: Path) -> list[Path]:
+    try:
+        return sorted(
+            candidate
+            for candidate in base.iterdir()
+            if candidate.suffix.lower() == ".ipynb" and candidate.is_file()
+        )
+    except OSError as exc:
+        raise NotebookNotFoundError(f"Could not inspect notebook directory: {base}") from exc
+
+
+def _validated_path(path: Path, base: Path) -> Path:
+    candidate = path if path.is_absolute() else base / path
+    try:
+        validate_local_path(candidate)
+        resolved = candidate.resolve(strict=True)
+        validate_local_path(resolved)
+    except (OSError, RuntimeError, UnsupportedFormatError) as exc:
+        raise NotebookNotFoundError(
+            f"Saved notebook does not exist or cannot be accessed: {candidate}"
+        ) from exc
+    if not resolved.is_file() or resolved.suffix.lower() != ".ipynb":
+        raise NotebookNotFoundError(f"Expected an existing .ipynb file, got: {resolved}")
+    return resolved
