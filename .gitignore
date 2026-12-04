@@ -1,0 +1,66 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+build/
+dist/
+site/
+
+# Virtual environments
+.venv/
+venv/
+env/
+pyvenv.cfg
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+.envrc
+.netrc
+_netrc
+.pypirc
+.git-credentials
+credentials.json
+client_secret*.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+.vscode-test/
+
+# Local scratch and logs
+tmp/
+temp/
+*.tmp
+*.log
+~$*
+
+# Generated exports and local notebook files
+*.pdf
+*.docx
+*.ipynb
+!examples/botanical-showcase.ipynb
+!examples/data-analytics-showcase.ipynb
+!examples/machine-learning-showcase.ipynb
+!tests/fixtures/satyart-static.ipynb
+!examples/botanical-showcase.pdf
+!examples/botanical-showcase.docx
+!examples/data-analytics-showcase.pdf
+!examples/data-analytics-showcase.docx
+!examples/machine-learning-showcase.pdf
+!examples/machine-learning-showcase.docx
+.ipynb_checkpoints/
+
