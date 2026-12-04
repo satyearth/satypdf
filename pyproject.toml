@@ -1,0 +1,69 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "satypdf"
+version = "0.1.0"
+description = "Export saved Python notebooks to polished PDF and DOCX documents."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Satya" }]
+keywords = ["jupyter", "notebook", "pdf", "docx", "export"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Text Processing :: Markup",
+]
+dependencies = [
+    "nbformat>=5.9,<6",
+    "ipython>=8.10,<10",
+    "Pygments>=2.17,<3",
+    "markdown-it-py>=3,<5",
+    "matplotlib>=3.8,<4",
+    "reportlab>=4.2,<5",
+    "python-docx>=1.1,<2",
+    "Pillow>=13.0.0,<14",
+    "defusedxml>=0.7,<1",
+    "latex2mathml>=3.77,<4",
+    "resvg-py>=0.3,<0.6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9.0.3,<10", "ruff>=0.6,<1", "pypdf>=6,<7"]
+
+[project.urls]
+Homepage = "https://github.com/satyearth/satypdf"
+Repository = "https://github.com/satyearth/satypdf"
+
+[tool.hatch.build]
+dev-mode-dirs = ["src"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/satypdf"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "src", "tests", "docs", "examples/*-showcase.*", "examples/*.py",
+    "AGENTS.md", "CHANGELOG.md",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.ruff.lint.per-file-ignores]
+# The showcase notebooks contain excerpts with prefilled outputs for export.
+"examples/botanical-showcase.ipynb" = ["F821"]
+"examples/data-analytics-showcase.ipynb" = ["F401", "F821"]
+"examples/machine-learning-showcase.ipynb" = ["F821"]
+
