@@ -1,0 +1,72 @@
+# Release security review
+
+## Dependency findings
+
+SatyPDF uses Pillow to parse saved images. PyPI's advisory records for Pillow
+12.3.0 list 13.0.0 as the fixed release. Pillow 13.0.0 requires Python 3.11
+or later and provides Windows wheels for Python 3.11–3.14. SatyPDF 0.1.0
+therefore requires Python 3.11 or later and `Pillow>=13.0.0,<14`.
+[Pillow 12.3.0 advisory data](https://pypi.org/pypi/pillow/12.3.0/json)
+[Pillow 13.0.0 release metadata](https://pypi.org/project/pillow/13.0.0/)
+[Pillow maintainer advisory](https://github.com/python-pillow/Pillow/security/advisories/GHSA-78g4-xqwv-q3g8)
+
+Python 3.11–3.14 resolved Pillow 13.0.0. The final advisory scans for those
+four Windows environments reported zero known vulnerabilities. The
+workspace development environment was refreshed to the release constraints
+and also passed a fresh audit. The minimum
+IPython version excludes the previously tested Colab pin
+affected by `PYSEC-2023-17`. The development extra also excludes the affected
+pytest releases identified in the initial scan. Advisory scans cover the
+resolved Python distributions against their published records. They cannot
+establish the safety of arbitrary notebook inputs or native code bundled by
+transitive dependencies.
+[IPython advisory](https://osv.dev/vulnerability/PYSEC-2023-17)
+
+## Notebook and output handling
+
+- Export reads a saved local notebook and never executes its cells. HTML is
+  parsed as static text and tables. Embedded media and scripts in HTML are
+  rejected. SVG uses hardened XML parsing, rejects external resources and
+  executable content, and renders without resolving resources on the network.
+- Saved raster payloads open only with the decoder declared by their MIME type.
+  This prevents a mislabeled file from invoking another Pillow plugin. HTML
+  table expansion is bounded before building the presentation grid.
+- Destinations are local, use staged writes, and refuse to replace an existing
+  file. The public API can intentionally write to a user-selected local path.
+- Output reproduces authored content. Original raster payloads can retain
+  embedded metadata. Review private notebook content and original assets
+  before sharing an exported document.
+
+## Release contents
+
+The pre-publication audit inventoried tracked, untracked, hidden and ignored
+paths. It inspected the GitHub candidates, wheel and source distribution,
+including notebook outputs and metadata, raster metadata, PDF text and
+metadata, and Word XML and relationships. It found no credential patterns or
+personal paths in the intended publication files. The six showcase documents
+contained no promotional branding, PDF actions or annotations, Word macros, or
+external Word relationships. The MIT attribution and font copyright notices
+are intentional.
+
+Disposable local QA captures, logs and isolated frontend profiles contained
+machine-specific paths or session state. They were excluded from publication
+and removed during cleanup. The ignore rules exclude private notebooks, local
+configuration and common credential files. The final `dist/` files are kept
+locally and excluded from Git.
+
+The current branch has no commits. The reachable internal checkpoint contains
+Git identity metadata and an internal session identifier. The configured GitHub
+remote uses HTTPS and has no embedded credentials, but the anonymous lookup
+returned HTTP 404. Confirm the writable destination before publication. The
+repository has no local author override, and the effective email is not a
+GitHub noreply address. Use a GitHub noreply email for the repository before
+the first public commit if author-email privacy is desired. Publish only the
+reviewed branch and tag. History and Git configuration were left intact.
+
+## VS Code shared-state probe
+
+An early Phase 5 verification opened VS Code's default shared-state store.
+Logs confirm the store was opened. They do not establish whether entries were
+written or changed. Subsequent verification redirected shared storage into a
+disposable workspace profile. Phase 6 did not inspect, modify, or delete
+application data to resolve that uncertainty.
