@@ -7,7 +7,11 @@ from PIL import Image
 from satypdf.design.markdown import parse_markdown
 from satypdf.design.math import render_math_png
 from satypdf.design.outputs import classify_output
-from satypdf.design.presentation import resolve_output
+from satypdf.design.presentation import (
+    resolve_output,
+    table_column_alignments,
+    table_column_widths,
+)
 from satypdf.design.syntax import code_lines
 from satypdf.errors import UnsupportedMathError, UnsupportedOutputError
 
@@ -135,3 +139,31 @@ def test_math_is_typeset_locally_and_unsupported_latex_is_explicit() -> None:
         assert formula.convert("RGB").getpixel((0, 0)) == (252, 250, 245)
     with pytest.raises(UnsupportedMathError, match="Cannot typeset"):
         render_math_png(r"\notacommand{x}")
+
+
+def test_markdown_parses_nested_lists_and_table_column_alignments() -> None:
+    blocks = parse_markdown(
+        "- Top item\n"
+        "  - Nested bullet\n"
+        "    1. Deep ordered\n\n"
+        "| Bed | Area | Notes |\n"
+        "|:---|---:|:---:|\n"
+        "| Herb | 3.2 | Moist |"
+    )
+
+    assert [block.kind for block in blocks] == ["list", "list", "list", "table"]
+    assert [(block.indent, block.level) for block in blocks[:3]] == [(0, 0), (1, 0), (2, 1)]
+    assert blocks[3].alignments == ("left", "right", "center")
+
+
+def test_table_layout_helpers_weight_widths_and_align_numeric_headers() -> None:
+    rows = [
+        ["ID", "Description", "Score"],
+        ["1", "Detailed longitudinal calibration notes across sites", "98.4"],
+        ["2", "Second observation with extended narrative description", "91.2"],
+    ]
+    widths = table_column_widths(rows, 480.0)
+    assert len(widths) == 3
+    assert abs(sum(widths) - 480.0) < 1e-6
+    assert widths[1] > widths[2] > widths[0]
+    assert table_column_alignments(rows) == ("right", "left", "right")

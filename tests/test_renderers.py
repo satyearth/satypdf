@@ -9,13 +9,21 @@ import nbformat
 import pytest
 from docx import Document
 from PIL import Image, ImageDraw
-from reportlab.lib.enums import TA_LEFT, TA_RIGHT
+from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import LongTable, Paragraph
 
 from satypdf.errors import UnsupportedOutputError
 from satypdf.extraction import extract_notebook
 from satypdf.render.docx import render_docx
-from satypdf.render.pdf import BotanicalDocument, _styles, _table, render_pdf
+from satypdf.render.pdf import (
+    FRAME_HEIGHT,
+    BotanicalDocument,
+    KeepHeadingWithStart,
+    _styles,
+    _table,
+    render_pdf,
+)
 
 
 def _chart_data() -> str:
@@ -339,3 +347,78 @@ def test_export_fails_explicitly_for_unsupported_saved_output(tmp_path: Path) ->
 
     with pytest.raises(UnsupportedOutputError, match="vnd.example.widget"):
         render_pdf(extracted, tmp_path / "unsupported.pdf")
+
+
+def test_tables_align_numeric_headers_and_use_fixed_proportional_widths(
+    tmp_path: Path,
+) -> None:
+    rows = [
+        ["Bed", "Area (m²)", "Note"],
+        ["Herb border", "3.2", "Centered summary note"],
+        ["Kitchen plot", "5.0", "Secondary summary note"],
+    ]
+    pdf_table = _table(
+        rows,
+        _styles(),
+        alignments=("left", "right", "center"),
+    )
+    assert pdf_table._cellvalues[0][1].style.alignment == TA_RIGHT
+    assert pdf_table._cellvalues[0][2].style.alignment == TA_CENTER
+    assert pdf_table._colWidths[2] > pdf_table._colWidths[1]
+
+    notebook_path = tmp_path / "tables-and-lists.ipynb"
+    nbformat.write(
+        nbformat.v4.new_notebook(
+            cells=[
+                nbformat.v4.new_markdown_cell(
+                    "- Outer\n  - Inner\n\n"
+                    "> Optical border quote\n\n"
+                    "| Bed | Area (m²) | Note |\n"
+                    "|:---|---:|:---:|\n"
+                    "| Herb border | 3.2 | Centered summary note |"
+                ),
+                nbformat.v4.new_code_cell(
+                    "fail()",
+                    execution_count=1,
+                    outputs=[
+                        nbformat.v4.new_output(
+                            "error",
+                            ename="RuntimeError",
+                            evalue="boom",
+                            traceback=[f"  frame {i}" for i in range(12)],
+                        )
+                    ],
+                ),
+            ]
+        ),
+        notebook_path,
+    )
+    docx_path = render_docx(extract_notebook(notebook_path), tmp_path / "tables-and-lists.docx")
+    with zipfile.ZipFile(docx_path) as package:
+        root = ElementTree.fromstring(package.read("word/document.xml"))
+    w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    tables = root.findall(f".//{w}tbl")
+    md_table = tables[0]
+    assert md_table.find(f"./{w}tblPr/{w}tblLayout").attrib[f"{w}type"] == "fixed"
+    grid_widths = [int(col.attrib[f"{w}w"]) for col in md_table.findall(f"./{w}tblGrid/{w}gridCol")]
+    assert grid_widths[2] > grid_widths[1]
+    header_cells = md_table.findall(f"./{w}tr")[0].findall(f"./{w}tc")
+    assert header_cells[1].find(f".//{w}jc").attrib[f"{w}val"] == "right"
+    assert header_cells[2].find(f".//{w}jc").attrib[f"{w}val"] == "center"
+    # Long error panel splits across paragraphs inside the single output cell without cantSplit.
+    error_table = tables[-1]
+    assert error_table.find(f"./{w}tr/{w}trPr/{w}cantSplit") is None
+    assert len(error_table.findall(f"./{w}tr/{w}tc/{w}p")) == 12
+
+
+def test_keep_heading_with_start_splits_medium_tables_on_partial_pages(tmp_path: Path) -> None:
+    styles = _styles()
+    heading = Paragraph("Medium Table", styles["heading2"])
+    rows = [["Site", "Value"]] + [[f"Site {i}", str(i)] for i in range(18)]
+    table = _table(rows, styles)
+    group = KeepHeadingWithStart([heading, table])
+    canvas = Canvas(str(tmp_path / "dummy.pdf"))
+    group.wrapOn(canvas, 480, FRAME_HEIGHT)
+    assert group._H < FRAME_HEIGHT
+    parts = group.splitOn(canvas, 480, 180)
+    assert len(parts) == 2
