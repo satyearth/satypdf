@@ -23,7 +23,10 @@ from satypdf.design.presentation import (
     is_numeric,
     renderable_text,
     resolve_output,
+    table_alignment_bands,
     table_bands,
+    table_column_alignments,
+    table_column_widths,
 )
 from satypdf.design.syntax import code_lines, code_wrap_indent
 from satypdf.design.tokens import BOTANICAL
@@ -65,14 +68,26 @@ def render_docx(notebook: ExtractedNotebook, destination: str | Path) -> Path:
         document.add_paragraph(renderable_text(title), style="Title")
 
     for index, cell in enumerate(notebook.cells):
+        body = document._element.body
+        before_count = len(body)
         if cell.cell_type == "markdown":
             with content_location(index + 1):
                 _render_markdown(document, cell, markdown[index])
+            if len(body) > before_count and body[-2].tag == qn("w:p"):
+                last_block = markdown[index][-1] if markdown[index] else None
+                if last_block is not None and last_block.kind not in {"heading", "title"}:
+                    last_p = document.paragraphs[-1]
+                    current_after = last_p.paragraph_format.space_after
+                    if current_after is None or current_after.pt < BOTANICAL.cell_spacing_pt:
+                        last_p.paragraph_format.space_after = Pt(BOTANICAL.cell_spacing_pt)
+            elif len(body) > before_count and body[-2].tag == qn("w:tbl"):
+                _gap(document, 6)
         elif cell.cell_type == "raw":
             with content_location(index + 1):
                 _add_code_table(document, cell.source, "text")
+                _gap(document, 6)
         elif cell.cell_type == "code":
-            _render_code_cell(document, cell, notebook.language, index + 1)
+            _render_code_cell(document, cell, notebook.language, index + 1, is_first=(index == 0))
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     document.core_properties.title = title
@@ -90,7 +105,7 @@ def _set_styles(document: Document) -> None:
     normal = styles["Normal"]
     _set_font(normal, BOTANICAL.body_font, BOTANICAL.body_size_pt, BOTANICAL.ink)
     _minimum_leading(normal, BOTANICAL.paragraph_leading_pt)
-    normal.paragraph_format.space_after = Pt(7)
+    normal.paragraph_format.space_after = Pt(8)
     footer = styles["Footer"]
     _set_font(footer, BOTANICAL.body_font, 8, BOTANICAL.muted)
     _remove_style_borders(footer)
@@ -207,43 +222,72 @@ def _render_markdown_block(document: Document, block: MarkdownBlock) -> None:
         style = "Title" if block.kind == "title" else f"Heading {min(block.level, 3)}"
         _add_markdown_paragraph(document, str(block.content), style=style)
     elif block.kind == "paragraph":
-        _add_markdown_paragraph(document, str(block.content))
+        paragraph = document.add_paragraph()
+        if block.indent:
+            paragraph.paragraph_format.left_indent = Pt(14 * block.indent)
+        _add_markdown_runs(
+            paragraph,
+            str(block.content),
+            math_width=CONTENT_WIDTH_IN * 72 - 14 * block.indent,
+        )
     elif block.kind == "quote":
         paragraph = document.add_paragraph()
-        paragraph.paragraph_format.left_indent = Pt(16)
-        paragraph.paragraph_format.space_before = Pt(5)
-        paragraph.paragraph_format.space_after = Pt(9)
+        indent_offset = 14 * block.indent
+        paragraph.paragraph_format.left_indent = Pt(11 + indent_offset)
+        paragraph.paragraph_format.space_before = Pt(4)
+        paragraph.paragraph_format.space_after = Pt(10)
         _set_paragraph_border(
-            paragraph, "left", BOTANICAL.terracotta, size="8", space="9"
+            paragraph, "left", BOTANICAL.terracotta, size="10", space="10"
         )
-        _minimum_leading(paragraph, 15)
-        _add_markdown_runs(paragraph, str(block.content))
+        _minimum_leading(paragraph, 16)
+        _add_markdown_runs(
+            paragraph,
+            str(block.content),
+            math_width=CONTENT_WIDTH_IN * 72 - 11 - indent_offset,
+        )
         for run in paragraph.runs:
             if run.font.name is None:
                 _style_run(run, color=BOTANICAL.forest, family=BOTANICAL.heading_font, size=11)
                 run.italic = True
     elif block.kind == "list":
+        base_indent = 14 * (block.indent + 1)
+        bullet = "◦  " if block.indent % 2 else "•  "
         for index, item in enumerate(block.content):
             paragraph = document.add_paragraph()
-            paragraph.paragraph_format.left_indent = Pt(12)
-            paragraph.paragraph_format.first_line_indent = Pt(-12)
-            paragraph.paragraph_format.space_after = Pt(3)
-            marker = f"{index + block.level}.  " if block.level else "•  "
+            paragraph.paragraph_format.left_indent = Pt(base_indent)
+            paragraph.paragraph_format.first_line_indent = Pt(-14)
+            paragraph.paragraph_format.space_after = Pt(4)
+            marker = f"{index + block.level}.  " if block.level else bullet
             _style_run(
                 paragraph.add_run(marker), color=BOTANICAL.muted, family=BOTANICAL.body_font
             )
-            _add_markdown_runs(paragraph, str(item))
+            _add_markdown_runs(
+                paragraph,
+                str(item),
+                math_width=CONTENT_WIDTH_IN * 72 - base_indent,
+            )
     elif block.kind == "table":
-        for band in table_bands(block.content):
-            _add_table(document, band, markdown=True)
+        bands = list(table_bands(block.content))
+        align_bands = table_alignment_bands(block.alignments, len(block.content[0]))
+        for band, align_band in zip(bands, align_bands, strict=True):
+            _add_table(document, band, markdown=True, alignments=align_band)
             _gap(document, 6)
     elif block.kind in {"code", "literal"}:
-        _add_code_table(document, str(block.content), block.language or "text")
+        _add_code_table(
+            document,
+            str(block.content),
+            block.language or "text",
+            indent_pt=14 * block.indent,
+        )
         _gap(document, 6)
     elif block.kind == "math":
         _add_math(document, str(block.content))
     elif block.kind == "rule":
         paragraph = document.add_paragraph()
+        paragraph.paragraph_format.space_before = Pt(4)
+        paragraph.paragraph_format.space_after = Pt(8)
+        paragraph.paragraph_format.line_spacing = Pt(2)
+        paragraph.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
         _set_paragraph_border(
             paragraph, "bottom", BOTANICAL.rule, size="4", space="3"
         )
@@ -272,7 +316,12 @@ def _add_markdown_runs(
         value = match.group()
         if value.startswith("`"):
             run = paragraph.add_run(value[1:-1])
-            _style_run(run, color=BOTANICAL.terracotta, family=BOTANICAL.code_font, size=9)
+            _style_run(
+                run,
+                color=BOTANICAL.inline_code_color,
+                family=BOTANICAL.code_font,
+                size=BOTANICAL.inline_code_size_pt,
+            )
         elif value.startswith("**"):
             run = paragraph.add_run(value[2:-2])
             run.bold = True
@@ -283,33 +332,46 @@ def _add_markdown_runs(
             _add_inline_math(paragraph, value[1:-1], max_width=math_width)
         else:
             label, _, target = value[1:-1].partition("](")
-            run = paragraph.add_run(f"{label} ({target})")
-            run.underline = True
+            label_run = paragraph.add_run(label)
+            label_run.underline = True
+            target_run = paragraph.add_run(f" ({target})")
+            _style_run(target_run, color=BOTANICAL.muted, family=BOTANICAL.body_font)
         previous = match.end()
     if previous < len(text):
         paragraph.add_run(text[previous:])
 
 
-def _add_code_table(document: Document, source: str, language: str) -> None:
+def _add_code_table(
+    document: Document, source: str, language: str, *, indent_pt: float = 0.0
+) -> None:
     lines = code_lines(renderable_text(source), language)
     table = document.add_table(rows=0, cols=2)
     table.style = "Normal Table"
     table.autofit = False
-    table.alignment = WD_TABLE_ALIGNMENT.CENTER
-    gutter = max(28, 10 + len(str(len(lines))) * BOTANICAL.line_number_size_pt * 0.6)
+    table.alignment = WD_TABLE_ALIGNMENT.LEFT
+    total_width_pt = CONTENT_WIDTH_IN * 72 - indent_pt
+    gutter = max(28, 12 + len(str(len(lines))) * BOTANICAL.line_number_size_pt * 0.65)
+    code_width = total_width_pt - gutter
+    _set_fixed_table_layout(table, [gutter, code_width], indent_pt=indent_pt)
     table.columns[0].width = Pt(gutter)
-    table.columns[1].width = Pt(CONTENT_WIDTH_IN * 72 - gutter)
+    table.columns[1].width = Pt(code_width)
+    row_pad = round(BOTANICAL.code_row_padding_pt * 20)
+    edge_pad = round(BOTANICAL.code_padding_pt * 20)
     for number, spans in enumerate(lines, start=1):
         row = table.add_row()
         number_cell, code_cell = row.cells
+        number_cell.width = Pt(gutter)
+        code_cell.width = Pt(code_width)
         top = number == 1
         bottom = number == len(lines)
-        padding = round(BOTANICAL.code_padding_pt * 20)
-        for cell, left, right in ((number_cell, 100, 85), (code_cell, 120, 160)):
+        for cell, left, right in ((number_cell, 120, 100), (code_cell, 140, 160)):
             _shade_cell(cell, BOTANICAL.code_background)
             _set_cell_margins(
-                cell, top=padding if top else 0, bottom=padding if bottom else 0,
-                start=left, end=right,
+                cell,
+                top=edge_pad if top else row_pad,
+                bottom=edge_pad if bottom else row_pad,
+                start=left,
+                end=right,
             )
             cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.TOP
             edges = ["left" if cell is number_cell else "right"]
@@ -325,10 +387,11 @@ def _add_code_table(document: Document, source: str, language: str) -> None:
             row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
         line_number = number_cell.paragraphs[0]
         line_number.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        line_number.paragraph_format.space_before = Pt(0.75)
         code = code_cell.paragraphs[0]
         for paragraph in (line_number, code):
             paragraph.paragraph_format.space_after = Pt(0)
-            paragraph.paragraph_format.line_spacing = Pt(BOTANICAL.code_leading_pt)
+            _minimum_leading(paragraph, BOTANICAL.code_leading_pt)
             paragraph.paragraph_format.widow_control = False
         line_run = line_number.add_run(str(number))
         _style_run(
@@ -354,11 +417,22 @@ def _add_code_table(document: Document, source: str, language: str) -> None:
             _style_run(code.add_run(), family=BOTANICAL.code_font, size=BOTANICAL.code_size_pt)
 
 
-def _render_code_cell(document: Document, cell: NotebookCell, language: str, number: int) -> None:
+def _render_code_cell(
+    document: Document,
+    cell: NotebookCell,
+    language: str,
+    number: int,
+    *,
+    is_first: bool = False,
+) -> None:
     body = document._element.body
     start = len(body) - 1
     execution = cell.execution_count if cell.execution_count is not None else " "
-    _add_cell_label(document, f"In [{execution}]", before=BOTANICAL.cell_spacing_pt)
+    _add_cell_label(
+        document,
+        f"In [{execution}]",
+        before=0 if is_first else BOTANICAL.cell_spacing_pt,
+    )
     with content_location(number):
         _add_code_table(document, cell.source, language)
     end_of_code = len(body) - 1
@@ -369,17 +443,24 @@ def _render_code_cell(document: Document, cell: NotebookCell, language: str, num
     for index, output in enumerate(cell.outputs, 1):
         with content_location(number, index):
             block = resolve_output(classify_output(output), output)
-            _gap(document, 5)
-            if show_label and output["output_type"] in {"display_data", "execute_result"}:
-                _add_cell_label(document, f"Out [{execution}]")
+            is_display = output["output_type"] in {"display_data", "execute_result"}
+            if show_label and is_display:
+                _add_cell_label(document, f"Out [{execution}]", before=5)
                 show_label = False
-                output_height += BOTANICAL.label_leading_pt + 3
-            output_height += 5 + _render_output(document, block)
+                output_height += BOTANICAL.label_leading_pt + 8
+            else:
+                _gap(document, 5)
+                output_height += 5
+            output_height += _render_output(document, block)
 
-    if len(cell.source.splitlines()) <= 14 and code_height < CONTENT_HEIGHT_PT * 0.9:
+    if len(cell.source.splitlines()) <= 14 and code_height < CONTENT_HEIGHT_PT * 0.85:
         # Word evaluates keep-next for each paragraph in a table row. Apply it
         # to both columns and stop at the last row when the output is too tall.
-        end = len(body) - 1 if code_height + output_height < CONTENT_HEIGHT_PT * 0.9 else end_of_code
+        end = (
+            len(body) - 1
+            if cell.outputs and code_height + output_height <= CONTENT_HEIGHT_PT * 0.48
+            else end_of_code
+        )
         elements = body[start:end]
         paragraphs = [paragraph for element in elements for paragraph in element.iter(qn("w:p"))]
         final = elements[-1]
@@ -389,25 +470,35 @@ def _render_code_cell(document: Document, cell: NotebookCell, language: str, num
             if paragraph not in stop:
                 paragraph.get_or_add_pPr().get_or_add_keepNext().val = True
     if body[-2].tag == qn("w:tbl"):
-        _gap(document, 3)
+        _gap(document, 6)
+    elif cell.outputs:
+        last_p = document.paragraphs[-1]
+        current_after = last_p.paragraph_format.space_after
+        if current_after is None or current_after.pt < BOTANICAL.cell_spacing_pt:
+            last_p.paragraph_format.space_after = Pt(BOTANICAL.cell_spacing_pt)
 
 
 def _estimated_code_height(source: str) -> float:
     lines = source.splitlines() or [""]
+    row_pitch = BOTANICAL.code_leading_pt + 2 * BOTANICAL.code_row_padding_pt
     wrapped = sum(max(1, ceil(len(line.expandtabs(4)) / CODE_COLUMNS)) for line in lines)
-    return wrapped * BOTANICAL.code_leading_pt + 2 * BOTANICAL.code_padding_pt + 24
+    return wrapped * row_pitch + 2 * BOTANICAL.code_padding_pt + 24
 
 
 def _gap(document: Document, height: float) -> None:
     paragraph = document.add_paragraph()
+    paragraph.paragraph_format.space_before = Pt(0)
     paragraph.paragraph_format.space_after = Pt(0)
     paragraph.paragraph_format.line_spacing = Pt(height)
+    paragraph.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+    run = paragraph.add_run()
+    run.font.size = Pt(1)
 
 
 def _add_cell_label(document: Document, text: str, *, before: float = 0) -> None:
     paragraph = document.add_paragraph()
     paragraph.paragraph_format.space_before = Pt(before)
-    paragraph.paragraph_format.space_after = Pt(3)
+    paragraph.paragraph_format.space_after = Pt(2.5)
     paragraph.paragraph_format.line_spacing = Pt(BOTANICAL.label_leading_pt)
     paragraph.paragraph_format.keep_with_next = True
     _style_run(
@@ -467,21 +558,33 @@ def _add_output_panel(document: Document, text: str, kind: str) -> None:
     table = document.add_table(rows=1, cols=1)
     table.style = "Normal Table"
     table.autofit = False
-    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table.alignment = WD_TABLE_ALIGNMENT.LEFT
+    _set_fixed_table_layout(table, [CONTENT_WIDTH_IN * 72])
     table.columns[0].width = Inches(CONTENT_WIDTH_IN)
     cell = table.cell(0, 0)
-    if len(text) <= 4 * CODE_COLUMNS and text.count("\n") < 4:
+    cell.width = Inches(CONTENT_WIDTH_IN)
+    lines = text.split("\n") if text else [""]
+    if len(lines) <= 6 and len(text) <= 4 * CODE_COLUMNS:
         table.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
     _shade_cell(cell, background)
-    _set_cell_margins(cell, top=120, bottom=120, start=160, end=180)
+    _set_cell_margins(cell, top=120, bottom=120, start=180, end=180)
     if kind in {"warning", "error"}:
         _set_cell_borders(cell, {"left": BOTANICAL.terracotta})
-    paragraph = cell.paragraphs[0]
-    paragraph.paragraph_format.space_after = Pt(0)
-    paragraph.paragraph_format.widow_control = False
-    _minimum_leading(paragraph, BOTANICAL.output_leading_pt)
-    run = paragraph.add_run(text)
-    _style_run(run, family=BOTANICAL.code_font, size=BOTANICAL.output_size_pt)
+    for index, line in enumerate(lines):
+        paragraph = cell.paragraphs[0] if index == 0 else cell.add_paragraph()
+        paragraph.paragraph_format.space_before = Pt(0)
+        paragraph.paragraph_format.space_after = Pt(0)
+        paragraph.paragraph_format.widow_control = False
+        _minimum_leading(paragraph, BOTANICAL.output_leading_pt)
+        run = paragraph.add_run(line)
+        _style_run(run, family=BOTANICAL.code_font, size=BOTANICAL.output_size_pt)
+
+
+_DOCX_ALIGNMENTS = {
+    "left": WD_ALIGN_PARAGRAPH.LEFT,
+    "center": WD_ALIGN_PARAGRAPH.CENTER,
+    "right": WD_ALIGN_PARAGRAPH.RIGHT,
+}
 
 
 def _add_table(
@@ -490,31 +593,43 @@ def _add_table(
     *,
     markdown: bool = False,
     header_rows: int = 1,
+    alignments: tuple[str | None, ...] | None = None,
 ) -> float:
     if not values or not values[0]:
         raise UnsupportedOutputError("Saved table output contains no rows.")
     table = document.add_table(rows=len(values), cols=len(values[0]))
     table.style = "Normal Table"
     table.autofit = False
-    table.alignment = WD_TABLE_ALIGNMENT.CENTER
-    width = CONTENT_WIDTH_IN / len(values[0])
-    for column in table.columns:
-        column.width = Inches(width)
-    horizontal = round(min(BOTANICAL.table_cell_padding_pt, width * 72 / 7) * 20)
+    table.alignment = WD_TABLE_ALIGNMENT.LEFT
+    widths_pt = table_column_widths(values, CONTENT_WIDTH_IN * 72, header_rows=header_rows)
+    col_alignments = table_column_alignments(
+        values, header_rows=header_rows, explicit=alignments
+    )
+    _set_fixed_table_layout(table, widths_pt)
+    for column, width_pt in zip(table.columns, widths_pt, strict=True):
+        column.width = Pt(width_pt)
+    min_width = min(widths_pt)
+    horizontal = round(min(BOTANICAL.table_cell_hpadding_pt, min_width / 6) * 20)
     vertical = round(BOTANICAL.table_cell_padding_pt * 20)
-    characters = max(1, int(width * 72 / 6) - 2)
     height = 0.0
     for row_index, (row, word_row) in enumerate(zip(values, table.rows, strict=True)):
         is_header = row_index < header_rows
         if is_header:
-            word_row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
             _set_repeat_table_header(word_row)
-        height += 2 * BOTANICAL.table_cell_padding_pt + BOTANICAL.table_leading_pt * max(
-            sum(max(1, ceil(len(line) / characters)) for line in value.split("\n"))
-            for value in row
+        row_height = 2 * BOTANICAL.table_cell_padding_pt + BOTANICAL.table_leading_pt * max(
+            sum(
+                max(1, ceil(len(line) / max(1, int(w_pt / 6) - 2)))
+                for line in str(value).split("\n")
+            )
+            for value, w_pt in zip(row, widths_pt, strict=True)
         )
-        for value, cell in zip(row, word_row.cells, strict=True):
-            cell.width = Inches(width)
+        if is_header or row_height < CONTENT_HEIGHT_PT * 0.45:
+            word_row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
+        height += row_height
+        for col_index, (value, cell, width_pt) in enumerate(
+            zip(row, word_row.cells, widths_pt, strict=True)
+        ):
+            cell.width = Pt(width_pt)
             cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.TOP
             _set_cell_margins(
                 cell, top=vertical, bottom=vertical, start=horizontal, end=horizontal,
@@ -528,26 +643,42 @@ def _add_table(
                 else BOTANICAL.ivory,
             )
             paragraph = cell.paragraphs[0]
+            paragraph.paragraph_format.space_before = Pt(0)
             paragraph.paragraph_format.space_after = Pt(0)
             if is_header:
                 paragraph.paragraph_format.keep_with_next = True
             _minimum_leading(paragraph, BOTANICAL.table_leading_pt)
-            paragraph.alignment = (
-                WD_ALIGN_PARAGRAPH.RIGHT
-                if not is_header and is_numeric(str(value))
-                else WD_ALIGN_PARAGRAPH.LEFT
-            )
+            if is_header:
+                paragraph.alignment = _DOCX_ALIGNMENTS[col_alignments[col_index]]
+            elif alignments and col_index < len(alignments) and alignments[col_index]:
+                paragraph.alignment = _DOCX_ALIGNMENTS[str(alignments[col_index])]
+            else:
+                paragraph.alignment = (
+                    WD_ALIGN_PARAGRAPH.RIGHT
+                    if is_numeric(str(value))
+                    else WD_ALIGN_PARAGRAPH.LEFT
+                )
             if markdown:
                 _add_markdown_runs(
-                    paragraph, str(value), math_width=width * 72 - horizontal / 10
+                    paragraph, str(value), math_width=max(24.0, width_pt - horizontal / 10)
                 )
             else:
                 paragraph.add_run(renderable_text(str(value)))
             for run in paragraph.runs:
+                preserved_color = (
+                    None
+                    if is_header or run.font.color.rgb is None
+                    else f"#{run.font.color.rgb}"
+                )
                 _style_run(
-                    run, color=BOTANICAL.ivory if is_header else BOTANICAL.ink,
+                    run,
+                    color=BOTANICAL.ivory if is_header else (preserved_color or BOTANICAL.ink),
                     family=run.font.name or BOTANICAL.body_font,
-                    size=BOTANICAL.table_size_pt,
+                    size=(
+                        BOTANICAL.table_size_pt
+                        if run.font.name != BOTANICAL.code_font
+                        else max(8.5, BOTANICAL.table_size_pt - 0.5)
+                    ),
                 )
                 if is_header:
                     run.bold = True
@@ -559,8 +690,8 @@ def _add_table(
 def _add_math(document: Document, expression: str) -> float:
     paragraph = document.add_paragraph()
     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    paragraph.paragraph_format.space_before = Pt(3)
-    paragraph.paragraph_format.space_after = Pt(7)
+    paragraph.paragraph_format.space_before = Pt(6)
+    paragraph.paragraph_format.space_after = Pt(10)
     if (native := native_equation(expression, BOTANICAL.display_math_size_pt)) is not None:
         paragraph._p.append(native)
         return 3 * BOTANICAL.paragraph_leading_pt
@@ -624,7 +755,7 @@ def _add_image(
         raise UnsupportedOutputError(f"Cannot size saved image for DOCX: {exc}") from exc
     paragraph = document.add_paragraph()
     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    paragraph.paragraph_format.space_after = Pt(8)
+    paragraph.paragraph_format.space_after = Pt(6)
     _minimum_leading(paragraph, max(BOTANICAL.paragraph_leading_pt, height.pt))
     picture = paragraph.add_run().add_picture(
         BytesIO(image_data), width=width, height=height
@@ -673,10 +804,44 @@ def _set_cell_borders(
         color = colors.get(edge)
         border.set(qn("w:val"), "single" if color else "nil")
         if color:
-            border.set(qn("w:sz"), "8" if color == BOTANICAL.terracotta else "4")
+            border.set(qn("w:sz"), "10" if color == BOTANICAL.terracotta else "4")
             border.set(qn("w:color"), color.lstrip("#"))
         borders.append(border)
     properties.insert_element_before(borders, "w:shd", "w:tcMar", "w:vAlign")
+
+
+def _set_fixed_table_layout(
+    table: object,
+    widths_pt: list[float],
+    *,
+    indent_pt: float = 0.0,
+) -> None:
+    tbl_pr = table._tbl.tblPr
+    for tag in ("w:tblW", "w:tblLayout", "w:tblInd"):
+        existing = tbl_pr.find(qn(tag))
+        if existing is not None:
+            tbl_pr.remove(existing)
+    tbl_w = OxmlElement("w:tblW")
+    tbl_w.set(qn("w:w"), str(round(sum(widths_pt) * 20)))
+    tbl_w.set(qn("w:type"), "dxa")
+    tbl_pr.insert_element_before(
+        tbl_w, "w:jc", "w:tblCellSpacing", "w:tblInd", "w:tblBorders", "w:tblLayout"
+    )
+    if indent_pt:
+        tbl_ind = OxmlElement("w:tblInd")
+        tbl_ind.set(qn("w:w"), str(round(indent_pt * 20)))
+        tbl_ind.set(qn("w:type"), "dxa")
+        tbl_pr.insert_element_before(tbl_ind, "w:tblBorders", "w:tblLayout", "w:tblCellMar")
+    layout = OxmlElement("w:tblLayout")
+    layout.set(qn("w:type"), "fixed")
+    tbl_pr.insert_element_before(layout, "w:tblCellMar", "w:tblLook")
+    grid = table._tbl.tblGrid
+    for existing_col in list(grid):
+        grid.remove(existing_col)
+    for width_pt in widths_pt:
+        col = OxmlElement("w:gridCol")
+        col.set(qn("w:w"), str(round(width_pt * 20)))
+        grid.append(col)
 
 
 def _set_repeat_table_header(row: object) -> None:
