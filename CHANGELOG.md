@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.2.0
+
+- Improve document structure, vertical rhythm, and Botanical V2 small-text
+  contrast (`#57645A` muted labels/captions and `#92513A` inline code at a
+  consistent `10.0pt` across PDF and DOCX).
+- Add proportional content-weighted table column widths, column-consistent
+  header alignment for numeric columns, Markdown column alignments
+  (`:---`, `:---:`, `---:`), and fixed OOXML `tblGrid`/`tblLayout` widths.
+- Support nested bullet and ordered Markdown lists and align blockquote border
+  offsets across PDF and DOCX.
+- Improve pagination and long-output splitting: allow partial-page splitting of
+  headings with splittable tables/code, paginate multi-line PDF text/traceback
+  panels via `LongTable` with `wordWrap="CJK"`, split DOCX output panels into
+  per-line paragraphs while preserving `cell.text`, use `AT_LEAST` line spacing
+  for DOCX code lines, and refine `keep_with_next` / `KeepTogether` thresholds.
+- Add the beginner-friendly Google Colab tutorial notebook (`satypdf.ipynb`)
+  covering wheel installation, all six `satypdf.export()` variants, saved
+  notebook workflows, and platform limitations.
+- Regenerate PDF and DOCX showcases and preview PNGs (`botanical-showcase.docx-preview.png`
+  rendered via local OOXML and headless Edge; native Microsoft Word interactive
+  pagination confirmation remains pending).
+
 ## 0.1.0 (unreleased)
 
 - Export saved Python notebooks to PDF and editable DOCX using Botanical V2.

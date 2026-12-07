@@ -48,20 +48,24 @@ contained no promotional branding, PDF actions or annotations, Word macros, or
 external Word relationships. The MIT attribution and font copyright notices
 are intentional.
 
+A refreshed audit for the `0.2.0` release rescanned all candidate source, test,
+documentation, fixture, tutorial (`satypdf.ipynb`), showcase, and preview files
+(`src/`, `tests/`, `docs/`, `examples/`, root files), confirming zero secrets,
+zero machine-specific paths, zero external Word relationships or macros, zero
+PDF annotations/links, and zero known vulnerabilities from `pip-audit 2.10.1`
+across isolated Python 3.11.18, 3.12.10, 3.13.18, and 3.14.10 environments as
+well as `pyproject.toml` runtime dependencies.
+
 Disposable local QA captures, logs and isolated frontend profiles contained
 machine-specific paths or session state. They were excluded from publication
 and removed during cleanup. The ignore rules exclude private notebooks, local
 configuration and common credential files. The final `dist/` files are kept
 locally and excluded from Git.
 
-The current branch has no commits. The reachable internal checkpoint contains
-Git identity metadata and an internal session identifier. The configured GitHub
-remote uses HTTPS and has no embedded credentials, but the anonymous lookup
-returned HTTP 404. Confirm the writable destination before publication. The
-repository has no local author override, and the effective email is not a
-GitHub noreply address. Use a GitHub noreply email for the repository before
-the first public commit if author-email privacy is desired. Publish only the
-reviewed branch and tag. History and Git configuration were left intact.
+Repository-local Git identity is configured with the GitHub noreply email
+(`76532016+satyearth@users.noreply.github.com`), and the remote HTTPS
+repository remains private with no embedded credentials. Only reviewed branches,
+tags, and validated release assets are published.
 
 ## VS Code shared-state probe
 

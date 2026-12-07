@@ -71,15 +71,18 @@ that substitute fonts.
 
 Both renderers format code, tables, Markdown, outputs, math, images, page
 dimensions, spacing, and page numbers from shared design tokens. Code uses
-genuine monospace typography, syntax highlighting, line numbers and minimal
-In/Out labels. Tables use forest headers, alternating rows, horizontal
+genuine monospace typography, syntax highlighting, line numbers, row split
+padding, and minimal In/Out labels. Tables use proportional content-aware column
+widths, forest headers aligned with their columns, alternating rows, horizontal
 separators and right-aligned numeric cells; table headers repeat on page breaks.
-Short code/output groups stay together when they fit. Longer blocks split
-with continuous line numbers and indented continuations. Wide tables split
-into column groups and repeat the first column to keep row context. PDF keeps
-headings and labels with the start of long content. Word uses minimum line
-heights for images and raster equations. The footer contains only centered
-page numbers.
+Short compact code/output groups stay together when they fit. Longer blocks and
+multi-line outputs split with continuous line numbers, split padding, and
+indented continuations. Wide tables split into column groups and repeat the
+first column to keep row context. Nested Markdown lists and table column
+alignments preserve hierarchy across both formats. PDF keeps headings and labels
+with the start of splittable content when partial-page space allows. Word uses
+fixed table grid layouts, non-splitting normal rows, and minimum line heights
+for images and raster equations. The footer contains only centered page numbers.
 
 The PDF and Microsoft Word showcases are the visual review samples. The
 notebook title is styled in place when it matches an authored heading. When
@@ -187,12 +190,17 @@ the reason for the Python minimum, and the local data boundaries.
 
 ## Verification and limits
 
-Windows tests covered Python 3.11, 3.12, 3.13 and 3.14. All 69 tests passed in
-each release environment. The pre-publication pass reran the full suite, Ruff,
-`pip check`, and advisory scans. The wheel and source distribution passed
-Twine and carry the Python 3.11 floor. A clean wheel install passed all six
-public calls. Existing visual approval covers the three two-page showcases
-in PDF and Microsoft Word.
+Windows v0.2.0 verification covered Python 3.11.18, 3.12.10, 3.13.18 and
+3.14.10. All 73 tests passed in each environment, including clean wheel
+installations, offline six-call API checks, Ruff, `pip check`, Twine checks on
+the `0.2.0` wheel and source distribution, and isolated `pip-audit 2.10.1`
+scans across all runtime environments and `pyproject.toml` dependencies. Visual
+verification covers the regenerated two-page PDF showcases, a six-page complex
+stress-test PDF, OOXML plus headless Edge visual renders of all DOCX showcases
+and stress-test pages, and local export and sequential execution validation of
+`satypdf.ipynb`. Native Microsoft Word COM automation timed out at 25s, so
+interactive Microsoft Word pagination confirmation for the updated DOCX renders
+remains pending. The `v0.1.0` tag and distributions remain preserved.
 
 Real saved-file export was verified on Windows in Jupyter Notebook, JupyterLab
 and VS Code Jupyter. Linux, macOS and hosted Colab and Kaggle remain unverified.
@@ -204,10 +212,10 @@ the bundled and fallback fonts. [Compatibility matrix](COMPATIBILITY.md)
 ## Completed phases and roadmap
 
 The package foundation, Botanical V2 design, PDF engine, DOCX engine, platform
-compatibility and release preparation are complete. The local source and
-packages are ready for review. GitHub publication depends on a confirmed
-destination and approved commit identity. PyPI artifacts are ready for an
-authorized first upload, subject to the registry accepting the name.
+compatibility, `v0.1.0` release, post-`v0.1.0` document structure and layout
+optimization, `satypdf.ipynb` Colab tutorial, and `v0.2.0` private GitHub
+release preparation are complete. PyPI publication remains pending until
+explicitly authorized.
 
 Future verification can extend to Linux, macOS and hosted notebooks. Any
 future live-content work needs a supported frontend mechanism consistent

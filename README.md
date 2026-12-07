@@ -4,17 +4,26 @@ SatyPDF turns saved Python notebooks into publication-quality PDF and editable
 DOCX documents. It keeps cell order and places each saved output below its code.
 
 Botanical V2 provides searchable PDF code, editable Word code and tables,
-supported editable equations, and pagination for long cells and wide tables.
-Exports are free of promotional branding and preserve static charts and images.
+proportional column widths with aligned numeric headers, nested Markdown lists,
+supported editable equations, and pagination for long cells, tracebacks, and
+wide tables. Exports are free of promotional branding and preserve static
+charts and images.
 
 ## Installation
 
-Version 0.1.0 requires Python 3.11 or later. Install from a source checkout or
-an unpacked source distribution using the environment that runs your notebook.
+Version 0.2.0 requires Python 3.11 or later. Install from a validated release
+wheel, a source checkout, or an unpacked source distribution using the
+environment that runs your notebook:
 
 ```shell
+python -m pip install satypdf-0.2.0-py3-none-any.whl
+# or from a local checkout:
 python -m pip install .
 ```
+
+See the [Google Colab tutorial notebook](satypdf.ipynb) for a guided
+walkthrough of all six export calls, saved-notebook workflows, and Colab file
+downloads.
 
 ## Quick start
 
@@ -60,10 +69,12 @@ cells with `satypdf-export` to omit them explicitly.
 | Building energy model | [Notebook](examples/machine-learning-showcase.ipynb) | [PDF](examples/machine-learning-showcase.pdf) | [DOCX](examples/machine-learning-showcase.docx) |
 
 [PDF first-page preview](examples/botanical-showcase.pdf-preview.png) ·
-[Microsoft Word first-page preview](examples/botanical-showcase.docx-preview.png)
+[DOCX first-page preview](examples/botanical-showcase.docx-preview.png)
 
 The sample notebooks are saved export fixtures with code excerpts and
 prefilled outputs. Export them directly without running the excerpt cells.
+(The DOCX preview reflects local OOXML and Edge rendering; native Microsoft
+Word interactive pagination verification for the updated layout is pending.)
 
 ## Compatibility and limits
 

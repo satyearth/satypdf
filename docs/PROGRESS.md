@@ -141,3 +141,38 @@ from PyPI in a clean environment.
 - **PyPI artifacts ready.** The public name lookup returned HTTP 404. PyPI
   determines name availability at publication, which still needs approval.
 
+## Phase 7 — v0.2.0 layout optimization, Colab tutorial & release preparation
+
+**Status: complete; validated across Python 3.11–3.14, ready for private GitHub v0.2.0 release.**
+
+- [x] Refined Botanical V2 typographic hierarchy (`30pt` title, `20/15.5/12pt`
+  headings with stronger above-heading breathing room), harmonized `10.0pt`
+  inline code in both engines, and improved small-text contrast (`#57645A` muted,
+  `#92513A` inline code).
+- [x] Implemented proportional content-weighted table column widths (`table_column_widths`),
+  column-consistent header alignment (`table_column_alignments`), Markdown table
+  column alignments (`:---`, `:---:`, `---:`), and fixed OOXML `tblGrid`/`tblLayout`
+  widths in DOCX.
+- [x] Added nested bullet/ordered Markdown list support (`indent` levels) and
+  aligned blockquote terracotta border offsets between PDF and DOCX.
+- [x] Improved pagination and long-output splitting: `KeepHeadingWithStart` splits
+  medium/long tables on partial pages, PDF `_text_panel` uses `LongTable` per line
+  with `wordWrap="CJK"` and split row padding, and DOCX output panels split into
+  per-line paragraphs while preserving `cell.text`.
+- [x] Visually verified all pages of the three regenerated showcases (2 pages each
+  in PDF and local OOXML/Edge DOCX render) and a 6-page complex stress-test
+  notebook; fixed DOCX code line-spacing (`AT_LEAST` rather than exact) and
+  tightened `keep_with_next` / vertical rhythm for 2-page showcase parity.
+- [x] Regenerated `examples/botanical-showcase.pdf-preview.png` (`993x1403`) and
+  `examples/botanical-showcase.docx-preview.png` (`992x1404`, via local OOXML/Edge
+  rendering because headless Word COM timed out at 25s).
+- [x] Added the beginner-friendly Google Colab tutorial notebook (`satypdf.ipynb`),
+  validating all six `satypdf.export()` demonstrations without filename collisions
+  and verifying export of the tutorial notebook itself.
+- [x] Upgraded package version to `0.2.0`, built reproducible wheel and sdist
+  artifacts (`twine check` passed) alongside preserved `v0.1.0` artifacts, and
+  verified `73 passed` tests, `pip check`, offline six-call API execution, and
+  `pip-audit 2.10.1` (`No known vulnerabilities found`) across Python 3.11.18,
+  3.12.10, 3.13.18, and 3.14.10. Interactive native Word pagination confirmation,
+  Linux/macOS, hosted Colab/Kaggle verification, and PyPI publication remain open.
+
