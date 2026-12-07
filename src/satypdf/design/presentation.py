@@ -60,6 +60,84 @@ def table_bands(rows: list[list[str]], *, limit: int = 8) -> Iterator[list[list[
         yield [[row[0], *row[start:start + limit - 1]] for row in rows]
 
 
+def table_alignment_bands(
+    alignments: tuple[str | None, ...] | None,
+    column_count: int,
+    *,
+    limit: int = 8,
+) -> list[tuple[str | None, ...] | None]:
+    """Slice explicit column alignments identically to `table_bands`."""
+    if alignments is None:
+        return [None for _ in range(1, max(2, column_count), limit - 1)]
+    return [
+        (alignments[0], *alignments[start : start + limit - 1])
+        for start in range(1, max(2, column_count), limit - 1)
+    ]
+
+
+def table_column_alignments(
+    rows: list[list[str]],
+    *,
+    header_rows: int = 1,
+    explicit: tuple[str | None, ...] | None = None,
+) -> tuple[str, ...]:
+    """Determine header/column alignment so headers align with numeric columns."""
+    column_count = len(rows[0])
+    body = rows[header_rows:]
+    resolved: list[str] = []
+    for col in range(column_count):
+        if explicit and col < len(explicit) and explicit[col] in {"left", "center", "right"}:
+            resolved.append(str(explicit[col]))
+            continue
+        values = [str(row[col]).strip() for row in body if str(row[col]).strip()]
+        if values and all(is_numeric(value) for value in values):
+            resolved.append("right")
+        else:
+            resolved.append("left")
+    return tuple(resolved)
+
+
+def table_column_widths(
+    rows: list[list[str]],
+    total_width: float,
+    *,
+    header_rows: int = 1,
+    min_width: float = 40.0,
+) -> list[float]:
+    """Allocate proportional column widths based on header and body content lengths."""
+    column_count = len(rows[0])
+    if column_count == 1:
+        return [total_width]
+    floor = min(min_width, total_width / column_count)
+    sample = rows[: min(len(rows), header_rows + 120)]
+    weights: list[float] = []
+    for col in range(column_count):
+        header_len = max(
+            (
+                max((len(line) for line in str(row[col]).splitlines()), default=0)
+                for row in sample[:header_rows]
+            ),
+            default=4,
+        )
+        body_lengths = sorted(
+            max((len(line) for line in str(row[col]).splitlines()), default=0)
+            for row in sample[header_rows:]
+        )
+        if body_lengths:
+            p90 = body_lengths[min(len(body_lengths) - 1, int(len(body_lengths) * 0.9))]
+            effective = max(header_len * 0.95, min(p90, 38) + max(0, p90 - 38) * 0.25)
+        else:
+            effective = float(header_len)
+        weights.append(max(4.0, effective) ** 0.78)
+
+    widths = [floor] * column_count
+    remaining = max(0.0, total_width - floor * column_count)
+    total_weight = sum(weights) or float(column_count)
+    for col, weight in enumerate(weights):
+        widths[col] += remaining * (weight / total_weight)
+    return widths
+
+
 def document_markdown(
     notebook: ExtractedNotebook,
 ) -> tuple[str, bool, dict[int, list[MarkdownBlock]]]:
