@@ -52,6 +52,7 @@ temp/
 *.pdf
 *.docx
 *.ipynb
+!satypdf.ipynb
 !examples/botanical-showcase.ipynb
 !examples/data-analytics-showcase.ipynb
 !examples/machine-learning-showcase.ipynb
