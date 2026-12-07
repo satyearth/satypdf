@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 from PIL import Image as PILImage
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_RIGHT
+from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
 from reportlab.pdfbase.pdfdoc import PDFString
@@ -21,7 +21,6 @@ from reportlab.platypus import (
     KeepTogether,
     LongTable,
     PageTemplate,
-    Spacer,
     Table,
     TableStyle,
 )
@@ -36,7 +35,10 @@ from satypdf.design.presentation import (
     document_markdown,
     is_numeric,
     resolve_output,
+    table_alignment_bands,
     table_bands,
+    table_column_alignments,
+    table_column_widths,
 )
 from satypdf.design.syntax import CodeSpan, code_lines, code_wrap_indent
 from satypdf.design.tokens import BOTANICAL
@@ -72,7 +74,7 @@ def _styles() -> dict[str, ParagraphStyle]:
             fontSize=BOTANICAL.body_size_pt,
             leading=BOTANICAL.paragraph_leading_pt,
             textColor=colors.HexColor(BOTANICAL.ink),
-            spaceAfter=7,
+            spaceAfter=8,
             autoLeading="max",
             splitLongWords=True,
         ),
@@ -109,6 +111,7 @@ def _styles() -> dict[str, ParagraphStyle]:
             leading=BOTANICAL.code_leading_pt,
             textColor=colors.HexColor(BOTANICAL.muted),
             alignment=TA_RIGHT,
+            spaceBefore=0.75,
         ),
         "output": ParagraphStyle(
             "BotanicalOutput",
@@ -118,6 +121,7 @@ def _styles() -> dict[str, ParagraphStyle]:
             leading=BOTANICAL.output_leading_pt,
             textColor=colors.HexColor(BOTANICAL.ink),
             splitLongWords=True,
+            wordWrap="CJK",
         ),
         "table": ParagraphStyle(
             "BotanicalTable",
@@ -127,6 +131,7 @@ def _styles() -> dict[str, ParagraphStyle]:
             leading=BOTANICAL.table_leading_pt,
             textColor=colors.HexColor(BOTANICAL.ink),
             splitLongWords=True,
+            wordWrap="CJK",
         ),
         "table_header": ParagraphStyle(
             "BotanicalTableHeader",
@@ -136,15 +141,16 @@ def _styles() -> dict[str, ParagraphStyle]:
             leading=BOTANICAL.table_leading_pt,
             textColor=colors.HexColor(BOTANICAL.ivory),
             splitLongWords=True,
+            wordWrap="CJK",
         ),
         "quote": ParagraphStyle(
             "BotanicalQuote",
             parent=base,
             fontName="Botanical Serif-Italic",
             fontSize=11,
-            leading=15,
+            leading=16,
             textColor=colors.HexColor(BOTANICAL.forest),
-            leftIndent=6,
+            leftIndent=0,
         ),
         "label": ParagraphStyle(
             "BotanicalOutputLabel",
@@ -153,19 +159,19 @@ def _styles() -> dict[str, ParagraphStyle]:
             fontSize=BOTANICAL.label_size_pt,
             leading=BOTANICAL.label_leading_pt,
             textColor=colors.HexColor(BOTANICAL.muted),
-            spaceAfter=3,
+            spaceAfter=2.5,
             keepWithNext=True,
         ),
     }
 
 
 class KeepHeadingWithStart(KeepTogether):
-    """Keep a heading with the start of content that needs several pages."""
+    """Keep a heading with the start of long or multi-page splittable content."""
 
     def split(self, avail_width: float, avail_height: float) -> list[Flowable]:
         if getattr(self, "_wrapInfo", None) != (avail_width, avail_height):
             self.wrap(avail_width, avail_height)
-        if self._H > FRAME_HEIGHT and len(self._content) > 1:
+        if len(self._content) > 1:
             remaining = avail_height
             for item in self._content[:-1]:
                 remaining -= (
@@ -174,9 +180,11 @@ class KeepHeadingWithStart(KeepTogether):
                     + item.getSpaceAfter()
                 )
             last = self._content[-1]
-            if remaining > last.getSpaceBefore():
+            min_tail = 42.0 if self._H <= FRAME_HEIGHT else 24.0
+            if remaining >= last.getSpaceBefore() + min_tail:
                 remaining -= last.getSpaceBefore()
-                if last.splitOn(self.canv, avail_width, remaining):
+                split_parts = last.splitOn(self.canv, avail_width, remaining)
+                if split_parts and (self._H > FRAME_HEIGHT or split_parts[0].wrapOn(self.canv, avail_width, remaining)[1] >= 36.0):
                     return self._content[:]
         return super().split(avail_width, avail_height)
 
@@ -233,6 +241,7 @@ def render_pdf(notebook: ExtractedNotebook, destination: str | Path) -> Path:
             story.append(Paragraph(escape(title), styles["title"]))
 
         for index, cell in enumerate(notebook.cells):
+            cell_start = len(story)
             if cell.cell_type == "markdown":
                 with content_location(index + 1):
                     story.extend(_markdown_cell(cell, markdown[index], styles, math_directory))
@@ -241,8 +250,10 @@ def render_pdf(notebook: ExtractedNotebook, destination: str | Path) -> Path:
                     story.append(_code_table(cell.source, "text", styles))
             elif cell.cell_type == "code":
                 with content_location(index + 1):
-                    code_flows = _code_cell(cell, notebook.language, styles)
-                output_flows = []
+                    code_flows = _code_cell(
+                        cell, notebook.language, styles, space_before=bool(story)
+                    )
+                output_flows: list[Flowable] = []
                 display_label_used = False
                 for output_index, output in enumerate(cell.outputs, 1):
                     is_display = output["output_type"] in {"display_data", "execute_result"}
@@ -251,38 +262,50 @@ def render_pdf(notebook: ExtractedNotebook, destination: str | Path) -> Path:
                     if is_display and not display_label_used:
                         output_label = f"Out&nbsp;[{execution}]"
                         display_label_used = True
-                    output_flows.append(Spacer(1, 5))
                     with content_location(index + 1, output_index):
                         block = resolve_output(classify_output(output), output)
-                        output_flows.extend(
-                            _output_block(block, styles, math_directory, output_label=output_label)
+                        rendered = _output_block(
+                            block, styles, math_directory, output_label=output_label
                         )
+                    if rendered:
+                        rendered[0].spaceBefore = max(
+                            getattr(rendered[0], "spaceBefore", 0), 5.0
+                        )
+                        output_flows.extend(rendered)
                 cell_flows = [*code_flows, *output_flows]
                 short_code = len(cell.source.splitlines()) <= 14
-                if short_code and _flowables_fit_page(cell_flows):
+                combined_height = _flowables_height(cell_flows)
+                if short_code and output_flows and combined_height <= FRAME_HEIGHT * 0.65:
                     story.append(KeepTogether(cell_flows))
                 else:
-                    if short_code and _flowables_fit_page(code_flows):
+                    if short_code and _flowables_height(code_flows) <= FRAME_HEIGHT * 0.85:
                         story.append(KeepTogether(code_flows))
                     else:
                         story.extend(code_flows)
                     story.extend(output_flows)
-                # A style gap collapses at a page boundary.
-                cell_flows[-1].spaceAfter = BOTANICAL.cell_spacing_pt
+            if len(story) > cell_start:
+                last_item = story[-1]
+                if not getattr(last_item, "keepWithNext", False):
+                    last_item.spaceAfter = max(
+                        getattr(last_item, "spaceAfter", 0), BOTANICAL.cell_spacing_pt
+                    )
 
         document = BotanicalDocument(output_path, title)
         document.build(story)
     return output_path
 
 
-def _flowables_fit_page(flowables: list[Flowable]) -> bool:
-    height = sum(
+def _flowables_height(flowables: list[Flowable]) -> float:
+    return sum(
         flowable.wrap(CONTENT_WIDTH, FRAME_HEIGHT)[1]
         + flowable.getSpaceBefore()
         + flowable.getSpaceAfter()
         for flowable in flowables
     )
-    return height <= FRAME_HEIGHT
+
+
+def _flowables_fit_page(flowables: list[Flowable]) -> bool:
+    return _flowables_height(flowables) <= FRAME_HEIGHT
 
 
 def _markdown_cell(
@@ -325,6 +348,13 @@ def _markdown_block(
             )
         ]
     if block.kind == "paragraph":
+        para_style = styles["body"]
+        if block.indent:
+            para_style = ParagraphStyle(
+                f"BotanicalBodyIndent{block.indent}",
+                parent=para_style,
+                leftIndent=14 * block.indent,
+            )
         return [
             Paragraph(
                 markdown_inline(
@@ -333,10 +363,11 @@ def _markdown_block(
                         expression, math_directory
                     ),
                 ),
-                styles["body"],
+                para_style,
             )
         ]
     if block.kind == "quote":
+        indent_offset = 14 * block.indent
         quote = Table(
             [[
                 Paragraph(
@@ -349,45 +380,58 @@ def _markdown_block(
                     styles["quote"],
                 )
             ]],
-            colWidths=[CONTENT_WIDTH],
+            colWidths=[CONTENT_WIDTH - indent_offset],
             splitInRow=1,
+            hAlign="RIGHT" if indent_offset else "LEFT",
         )
         quote.setStyle(
             TableStyle(
                 [
-                    ("LINEBEFORE", (0, 0), (0, -1), 1, colors.HexColor(BOTANICAL.terracotta)),
+                    ("LINEBEFORE", (0, 0), (0, -1), 1.25, colors.HexColor(BOTANICAL.terracotta)),
                     ("LEFTPADDING", (0, 0), (-1, -1), 10),
-                    ("RIGHTPADDING", (0, 0), (-1, -1), 9),
-                    ("TOPPADDING", (0, 0), (-1, -1), 5),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                    ("TOPPADDING", (0, 0), (-1, -1), 4),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
                 ]
             )
         )
-        quote.spaceAfter = 9
+        quote.spaceBefore = 4
+        quote.spaceAfter = 10
         return [quote]
     if block.kind == "list":
+        base_indent = 14 * (block.indent + 1)
+        marker = "◦" if block.indent % 2 else "•"
         return [
             Paragraph(
-                f'<font color="{BOTANICAL.muted}">{index + block.level if block.level else "•"}'
+                f'<font color="{BOTANICAL.muted}">{index + block.level if block.level else marker}'
                 f'{"." if block.level else ""}</font>&nbsp;&nbsp;'
                 f"{markdown_inline(str(item), math_image=lambda expression: _inline_math_markup(expression, math_directory))}",
                 ParagraphStyle(
-                    "BotanicalListItem",
+                    f"BotanicalListItem{block.indent}",
                     parent=styles["body"],
-                    leftIndent=12,
-                    firstLineIndent=-12,
-                    spaceAfter=3,
+                    leftIndent=base_indent,
+                    firstLineIndent=-14,
+                    spaceAfter=4,
                 ),
             )
             for index, item in enumerate(block.content)
         ]
     if block.kind == "table":
+        bands = list(table_bands(block.content))
+        align_bands = table_alignment_bands(block.alignments, len(block.content[0]))
         return [
-            _table(band, styles, math_directory=math_directory)
-            for band in table_bands(block.content)
+            _table(band, styles, math_directory=math_directory, alignments=align_band)
+            for band, align_band in zip(bands, align_bands, strict=True)
         ]
     if block.kind in {"code", "literal"}:
-        return [_code_table(str(block.content), block.language or "text", styles)]
+        return [
+            _code_table(
+                str(block.content),
+                block.language or "text",
+                styles,
+                indent_pt=14 * block.indent,
+            )
+        ]
     if block.kind == "math":
         return [_math_image(str(block.content), max_width=CONTENT_WIDTH)]
     if block.kind == "attachment":
@@ -411,11 +455,20 @@ def _code_cell(
     cell: NotebookCell,
     language: str,
     styles: dict[str, ParagraphStyle],
+    *,
+    space_before: bool = False,
 ) -> list[Flowable]:
+    label_style = styles["label"]
+    if space_before:
+        label_style = ParagraphStyle(
+            "BotanicalCodeLabelSpaced",
+            parent=label_style,
+            spaceBefore=BOTANICAL.cell_spacing_pt,
+        )
     return [
         Paragraph(
             f"In&nbsp;[{cell.execution_count if cell.execution_count is not None else ' '}]",
-            styles["label"],
+            label_style,
         ),
         _code_table(cell.source, language, styles),
     ]
@@ -425,10 +478,13 @@ def _code_table(
     source: str,
     language: str,
     styles: dict[str, ParagraphStyle],
+    *,
+    indent_pt: float = 0.0,
 ) -> LongTable:
     lines = code_lines(source, language)
     rows = []
-    gutter = max(28, 11 + len(str(len(lines))) * BOTANICAL.line_number_size_pt * 0.6)
+    gutter = max(28, 12 + len(str(len(lines))) * BOTANICAL.line_number_size_pt * 0.65)
+    table_width = CONTENT_WIDTH - indent_pt
     for number, spans in enumerate(lines, start=1):
         plain = "".join(span.text for span in spans)
         indent = code_wrap_indent(plain)
@@ -444,12 +500,13 @@ def _code_table(
         )
     table = LongTable(
         rows,
-        colWidths=[gutter, CONTENT_WIDTH - gutter],
+        colWidths=[gutter, table_width - gutter],
         repeatRows=0,
         splitByRow=1,
         splitInRow=1,
-        hAlign="LEFT",
+        hAlign="RIGHT" if indent_pt else "LEFT",
     )
+    row_pad = BOTANICAL.code_row_padding_pt
     table.setStyle(
         TableStyle(
             [
@@ -460,8 +517,8 @@ def _code_table(
                 ("RIGHTPADDING", (0, 0), (0, -1), 5),
                 ("LEFTPADDING", (1, 0), (1, -1), 6),
                 ("RIGHTPADDING", (1, 0), (1, -1), 8),
-                ("TOPPADDING", (0, 0), (-1, -1), 0),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+                ("TOPPADDING", (0, 0), (-1, -1), row_pad),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), row_pad),
                 ("TOPPADDING", (0, 0), (-1, 0), BOTANICAL.code_padding_pt),
                 ("BOTTOMPADDING", (0, -1), (-1, -1), BOTANICAL.code_padding_pt),
             ]
@@ -540,38 +597,55 @@ def _text_panel(
     text: str,
     kind: str,
     styles: dict[str, ParagraphStyle],
-) -> Table:
+) -> LongTable:
     background = {
         "warning": BOTANICAL.warning_background,
         "error": BOTANICAL.error_background,
     }.get(kind, BOTANICAL.output_background)
-    markup = (
-        escape(text.replace("\r\n", "\n").removesuffix("\n").expandtabs(4))
-        .replace(" ", "&#160;")
-        .replace("\n", "<br/>")
-    )
-    panel = Table(
-        [[Paragraph(markup or "&#160;", styles["output"])]],
+    normalized = text.replace("\r\n", "\n").removesuffix("\n").expandtabs(4)
+    lines = normalized.split("\n") if normalized else [""]
+    rows = [
+        [
+            Paragraph(
+                escape(line).replace(" ", "&#160;") or "&#160;",
+                styles["output"],
+            )
+        ]
+        for line in lines
+    ]
+    panel = LongTable(
+        rows,
         colWidths=[CONTENT_WIDTH],
+        repeatRows=0,
+        splitByRow=1,
         splitInRow=1,
+        hAlign="LEFT",
     )
-    panel.setStyle(
-        TableStyle(
-            [
-                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor(background)),
-                *(
-                    [("LINEBEFORE", (0, 0), (0, -1), 1, colors.HexColor(BOTANICAL.terracotta))]
-                    if kind in {"warning", "error"} else []
-                ),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("LEFTPADDING", (0, 0), (-1, -1), 8),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 9),
-                ("TOPPADDING", (0, 0), (-1, -1), 6),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-            ]
-        )
-    )
+    commands: list[tuple[object, ...]] = [
+        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor(background)),
+        *(
+            [("LINEBEFORE", (0, 0), (0, -1), 1.25, colors.HexColor(BOTANICAL.terracotta))]
+            if kind in {"warning", "error"} else []
+        ),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 9),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 9),
+        ("TOPPADDING", (0, 0), (-1, -1), 1.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5),
+        ("TOPPADDING", (0, 0), (-1, 0), 6),
+        ("BOTTOMPADDING", (0, -1), (-1, -1), 6),
+    ]
+    if len(lines) <= 6:
+        commands.append(("NOSPLIT", (0, 0), (-1, -1)))
+    panel.setStyle(TableStyle(commands))
     return panel
+
+
+_PDF_ALIGNMENTS = {
+    "left": TA_LEFT,
+    "center": TA_CENTER,
+    "right": TA_RIGHT,
+}
 
 
 def _table(
@@ -580,34 +654,63 @@ def _table(
     *,
     math_directory: Path | None = None,
     header_rows: int = 1,
+    alignments: tuple[str | None, ...] | None = None,
 ) -> LongTable:
     if not values or not values[0]:
         raise UnsupportedOutputError("Saved table output contains no rows.")
     if any(len(row) != len(values[0]) for row in values):
         raise UnsupportedOutputError("Saved table contains inconsistent row widths.")
-    widths = [CONTENT_WIDTH / len(values[0])] * len(values[0])
-    padding = min(BOTANICAL.table_cell_padding_pt, widths[0] / 7)
-    if math_directory is None:
-        inline_math = None
-    else:
-        inline_math = lambda expression: _inline_math_markup(
-            expression, math_directory, max_width=widths[0] - 2 * padding
+    widths = table_column_widths(values, CONTENT_WIDTH, header_rows=header_rows)
+    col_alignments = table_column_alignments(
+        values, header_rows=header_rows, explicit=alignments
+    )
+    min_width = min(widths)
+    h_padding = min(BOTANICAL.table_cell_hpadding_pt, min_width / 6)
+    v_padding = BOTANICAL.table_cell_padding_pt
+    header_styles = [
+        ParagraphStyle(
+            f"BotanicalTableHeader_{align}",
+            parent=styles["table_header"],
+            alignment=_PDF_ALIGNMENTS[align],
         )
-    right = ParagraphStyle("BotanicalNumeric", parent=styles["table"], alignment=TA_RIGHT)
+        for align in col_alignments
+    ]
+    body_styles = {
+        align: ParagraphStyle(
+            f"BotanicalTable_{align}",
+            parent=styles["table"],
+            alignment=_PDF_ALIGNMENTS[align],
+        )
+        for align in ("left", "center", "right")
+    }
     rows = []
     for row_index, row in enumerate(values):
-        style = styles["table_header"] if row_index < header_rows else styles["table"]
-        rows.append(
-            [
+        is_header = row_index < header_rows
+        rendered_row = []
+        for col_index, value in enumerate(row):
+            col_width = widths[col_index]
+            inline_math = (
+                None
+                if math_directory is None
+                else lambda expression, w=col_width: _inline_math_markup(
+                    expression, math_directory, max_width=max(24.0, w - 2 * h_padding)
+                )
+            )
+            if is_header:
+                cell_style = header_styles[col_index]
+            elif alignments and col_index < len(alignments) and alignments[col_index]:
+                cell_style = body_styles[str(alignments[col_index])]
+            else:
+                cell_style = body_styles["right"] if is_numeric(value) else body_styles["left"]
+            rendered_row.append(
                 Paragraph(
                     markdown_inline(str(value), math_image=inline_math)
                     if math_directory is not None
                     else escape(str(value)).replace("\n", "<br/>"),
-                    right if row_index >= header_rows and is_numeric(value) else style,
+                    cell_style,
                 )
-                for value in row
-            ]
-        )
+            )
+        rows.append(rendered_row)
     table = LongTable(
         rows,
         colWidths=widths,
@@ -622,10 +725,10 @@ def _table(
             if header_rows else []
         ),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LEFTPADDING", (0, 0), (-1, -1), padding),
-        ("RIGHTPADDING", (0, 0), (-1, -1), padding),
-        ("TOPPADDING", (0, 0), (-1, -1), BOTANICAL.table_cell_padding_pt),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), BOTANICAL.table_cell_padding_pt),
+        ("LEFTPADDING", (0, 0), (-1, -1), h_padding),
+        ("RIGHTPADDING", (0, 0), (-1, -1), h_padding),
+        ("TOPPADDING", (0, 0), (-1, -1), v_padding),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), v_padding),
     ]
     for row_index in range(header_rows, len(values)):
         style_commands.append(
@@ -692,8 +795,8 @@ def _math_image(expression: str, *, max_width: float) -> Image:
     image.drawWidth = width * ratio
     image.drawHeight = height * ratio
     image.hAlign = "CENTER"
-    image.spaceBefore = 4
-    image.spaceAfter = 8
+    image.spaceBefore = 6
+    image.spaceAfter = 10
     return image
 
 
