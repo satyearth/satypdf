@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from pygments.lexers import TextLexer, get_lexer_by_name
-from pygments.token import Comment, Keyword, Name, Number, String
+from pygments.token import Comment, Keyword, Name, Number, Operator, String
 from pygments.util import ClassNotFound
 
 from satypdf.design.tokens import BOTANICAL
@@ -32,12 +32,18 @@ def syntax_spans(source: str, language: str = "python") -> Iterator[CodeSpan]:
 
     for _, token, value in lexer.get_tokens_unprocessed(source):
         color = BOTANICAL.ink
-        bold = token in Keyword or token in Name.Function or token in Name.Class
+        bold = (
+            token in Keyword
+            or token in Operator.Word
+            or token in Name.Function
+            or token in Name.Class
+        )
+        italic = False
         if token in Comment:
             color = BOTANICAL.muted
         elif token in String:
-            color = "#92513A"
-        elif bold or token in Name.Builtin:
+            color = BOTANICAL.inline_code_color
+        elif bold or token in Name.Builtin or token in Name.Decorator:
             color = BOTANICAL.forest
         elif token in Number:
             color = "#795E39"
@@ -45,7 +51,7 @@ def syntax_spans(source: str, language: str = "python") -> Iterator[CodeSpan]:
             text=value,
             color=color,
             bold=bold,
-            italic=False,
+            italic=italic,
         )
 
 

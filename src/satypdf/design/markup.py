@@ -16,6 +16,7 @@ def markdown_inline(
     source: str,
     *,
     math_image: Callable[[str], str] | None = None,
+    code_size_pt: float = BOTANICAL.inline_code_size_pt,
 ) -> str:
     """Convert common inline Markdown to safe ReportLab paragraph markup."""
     chunks: list[str] = []
@@ -25,7 +26,8 @@ def markdown_inline(
         value = match.group()
         if value.startswith("`"):
             chunks.append(
-                f'<font name="Botanical Mono" color="{BOTANICAL.terracotta}">'
+                f'<font name="{BOTANICAL.code_font}" size="{code_size_pt:.1f}" '
+                f'color="{BOTANICAL.inline_code_color}">'
                 f"{escape(value[1:-1])}</font>"
             )
         elif value.startswith("**"):
@@ -43,7 +45,9 @@ def markdown_inline(
                 )
         else:
             label, _, target = value[1:-1].partition("](")
-            chunks.append(f"<u>{escape(label)}</u> ({escape(target)})")
+            chunks.append(
+                f'<u>{escape(label)}</u> <font color="{BOTANICAL.muted}">({escape(target)})</font>'
+            )
         previous = match.end()
     chunks.append(escape(source[previous:]))
     return "".join(chunks).replace("\n", "<br/>")
