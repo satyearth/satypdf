@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "satypdf"
-version = "0.2.0"
+version = "0.2.1"
 description = "Export saved Python notebooks to polished PDF and DOCX documents."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -41,6 +41,8 @@ dev = ["pytest>=9.0.3,<10", "ruff>=0.6,<1", "pypdf>=6,<7"]
 [project.urls]
 Homepage = "https://github.com/satyearth/satypdf"
 Repository = "https://github.com/satyearth/satypdf"
+Changelog = "https://github.com/satyearth/satypdf/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/satyearth/satypdf/blob/main/docs/BLUEPRINT.md"
 
 [tool.hatch.build]
 dev-mode-dirs = ["src"]
