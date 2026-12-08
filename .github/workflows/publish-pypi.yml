@@ -1,0 +1,43 @@
+name: Publish SatyPDF v0.2.1 to PyPI
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  publish-pypi:
+    name: Publish validated v0.2.1 artifacts to PyPI
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/satypdf/
+    permissions:
+      id-token: write
+
+    steps:
+      - name: Download validated v0.2.1 release artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          curl -fsSL --proto '=https' --tlsv1.2 --retry 3 \
+            -o dist/satypdf-0.2.1-py3-none-any.whl \
+            https://github.com/satyearth/satypdf/releases/download/v0.2.1/satypdf-0.2.1-py3-none-any.whl
+          curl -fsSL --proto '=https' --tlsv1.2 --retry 3 \
+            -o dist/satypdf-0.2.1.tar.gz \
+            https://github.com/satyearth/satypdf/releases/download/v0.2.1/satypdf-0.2.1.tar.gz
+
+      - name: Verify approved SHA-256 digests
+        run: |
+          set -euo pipefail
+          sha256sum -c - <<'EOF'
+          cdfb12647111f0d54e0d9300065a00e524282fb9aa9d84f37f58d5a2d1de9276  dist/satypdf-0.2.1-py3-none-any.whl
+          6d079b7ca10a09d89c82a1cb6c34912fa1a45881e1cada59bad638467b84b65f  dist/satypdf-0.2.1.tar.gz
+          EOF
+
+      - name: Publish to PyPI via Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1 (v1.14.3)
+        with:
+          packages-dir: dist
+          verify-metadata: true
+          skip-existing: false
