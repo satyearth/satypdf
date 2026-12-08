@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Verify live production PyPI publication of `satypdf 0.2.1`
+  (`https://pypi.org/project/satypdf/`, matching GitHub Release `v0.2.1`
+  SHA-256 digests, clean `pip install satypdf==0.2.1`, and offline six-API
+  verification).
+- Remove unused Trusted Publishing workflow configuration
+  (`.github/workflows/publish-pypi.yml` and GitHub `pypi` environment).
+- Add live PyPI badge and document the `Pillow>=13.0.0,<14` vs. older
+  `streamlit` (`1.40.0`–`1.50.0` `pillow<12,>=7.1.0`) dependency conflict in
+  shared/Anaconda `base` environments, recommending isolated environments; trim
+  `satypdf.ipynb` to a minimal installation-and-usage guide.
+
 ## 0.2.1
 
 - Refine `README.md` for public GitHub (`v0.2.1`) and PyPI distribution:

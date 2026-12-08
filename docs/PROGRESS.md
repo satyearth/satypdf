@@ -176,31 +176,32 @@ from PyPI in a clean environment.
   3.12.10, 3.13.18, and 3.14.10. Interactive native Word pagination confirmation,
   Linux/macOS, hosted Colab/Kaggle verification, and PyPI publication remain open.
 
-## Phase 8 — Public v0.2.1 documentation, Colab tutorial & release preparation
+## Phase 8 — Public v0.2.1 GitHub & PyPI release, verification, and cleanup
 
-**Status: release-ready locally for v0.2.1 GitHub Release and PyPI publication.**
+**Status: complete; `v0.2.1` published on GitHub and production PyPI and verified post-release.**
 
 - [x] Audited remote GitHub visibility (`https://github.com/satyearth/satypdf`
-  verified public via HTTP 200) and PyPI name lookup (`404` on `/pypi/satypdf/json`
-  and `/simple/satypdf/` while confirming `pypi.org/project/satypdf/` returns
-  Cloudflare challenge without unauthenticated bypass). Preserved existing
-  `v0.1.0` and `v0.2.0` Git tags, GitHub releases, and local `dist/` archives.
-- [x] Finalized `README.md` with absolute GitHub URLs and preview images,
-  removed outdated private-repo and pending-publication notices, documented
-  standard PyPI installation (`pip install satypdf`, starting with `v0.2.1`)
-  and `v0.2.1` GitHub Release alternatives, clarified notebook-sibling vs.
-  working-directory custom paths, and documented Python `>=3.11`, all six
-  `satypdf.export()` variants, `ExportDestinationError`, and `UnsupportedFormatError`.
-- [x] Finalized `satypdf.ipynb` for Google Colab (`%pip install satypdf`,
-  Python `>= 3.11` check, non-destructive `tempfile.mkdtemp` workspaces restoring
-  `cwd` and `SATYPDF_NOTEBOOK_PATH`, resolved absolute output paths prior to
-  download, live Matplotlib/HTML DataFrame/equation outputs, separated six-variant
-  demos, clean Ruff checks, and repeatable local + self-export validation;
-  hosted Colab/Kaggle runtimes remain unverified without authenticated sessions).
-- [x] Updated `0.2.1` metadata and documentation (`pyproject.toml`,
-  `src/satypdf/__init__.py`, `CHANGELOG.md`, `docs/BLUEPRINT.md`,
-  `docs/COMPATIBILITY.md`, and `docs/SECURITY.md`), rebuilt reproducible
-  wheel/sdist artifacts (`twine check --strict`), and verified `pytest` (`73 passed`),
-  `ruff`, `pip check`, security/privacy scans, clean wheel installs + `pip-audit`
-  across Python 3.11.18, 3.12.10, 3.13.18, and 3.14.10.
+  verified public via HTTP 200) and preserved existing `v0.1.0` and `v0.2.0`
+  Git tags, GitHub releases, and local `dist/` archives.
+- [x] Finalized `README.md` with live PyPI badge, GitHub `v0.2.1` release badge,
+  Open in Colab button, absolute repository URLs, preview images, all six
+  `satypdf.export()` variants, troubleshooting, and isolated-environment
+  guidance explaining the `Pillow>=13.0.0,<14` vs. older `streamlit`
+  (`1.40.0`–`1.50.0` `pillow<12,>=7.1.0`) / Anaconda `base` conflict.
+- [x] Finalized `satypdf.ipynb` into a minimal installation-and-usage tutorial
+  using `%pip install satypdf`, Python `>= 3.11` verification, real sample
+  table/Matplotlib/equation outputs, non-destructive `tempfile.mkdtemp` folders
+  restoring `cwd` and `SATYPDF_NOTEBOOK_PATH`, resolved `.resolve()` download
+  paths, and repeatable local + self-export validation (hosted Colab/Kaggle,
+  Linux/macOS, and interactive native Word pagination remain unverified).
+- [x] Created GitHub Release `v0.2.1` (`SatyPDF v0.2.1 — Documentation & Public
+  Release`), verified production PyPI `satypdf 0.2.1` JSON/Simple/hash parity
+  (`cdfb12647111f0d54e0d9300065a00e524282fb9aa9d84f37f58d5a2d1de9276` wheel and
+  `6d079b7ca10a09d89c82a1cb6c34912fa1a45881e1cada59bad638467b84b65f` sdist),
+  verified clean isolated `pip install satypdf==0.2.1` with offline six-call
+  execution and source preservation, and removed the unused Trusted Publishing
+  workflow (`.github/workflows/publish-pypi.yml`) and `pypi` GitHub environment.
+- [x] Verified `pytest` (`73 passed`), `ruff`, `pip check`, strict Twine checks,
+  multi-runtime clean wheel + `pip-audit` checks across Python 3.11.18–3.14.10,
+  and final workspace security/metadata and clean repository state scans.
 

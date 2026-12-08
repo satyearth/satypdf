@@ -179,7 +179,10 @@ The release audit reviews the shipped examples and artifacts separately.
 
 ## Dependency compatibility
 
-The release requires Python 3.11 or later and `Pillow>=13.0.0,<14`.
+The release requires Python 3.11 or later and `Pillow>=13.0.0,<14`. Because
+shared environments (such as Anaconda `base`) or older `streamlit` pins
+(`1.40.0`–`1.50.0` requiring `pillow<12,>=7.1.0`) conflict with Pillow 13.x,
+install SatyPDF into a clean isolated virtual or conda environment.
 Hatchling builds the wheel and source distribution, both with the Botanical
 font files and licenses. See the [runtime matrix](COMPATIBILITY.md#runtime-and-operating-system-checks)
 for clean-install results. The PDF fallback also uses licensed DejaVu faces
@@ -192,16 +195,18 @@ the reason for the Python minimum, and the local data boundaries.
 
 Windows `0.2.1` release verification covered Python 3.11.18, 3.12.10,
 3.13.18 and 3.14.10. All 73 tests passed in each environment, including clean
-wheel installations, offline six-call API checks, edge-case API checks, Ruff,
-`pip check`, Twine strict checks on the `0.2.1` wheel and source distribution,
-README Markdown and external URL checks, and isolated `pip-audit` scans across
-all runtime environments and `pyproject.toml` dependencies. Visual
-verification covers the regenerated two-page PDF showcases, a six-page complex
-stress-test PDF, OOXML plus headless Edge visual renders of all DOCX showcases
-and stress-test pages, and repeatable collision-free local execution plus
-self-export of `satypdf.ipynb`. Native Microsoft Word COM automation timed out
-at 25s, so interactive Microsoft Word pagination confirmation for the updated
-DOCX renders remains pending. Both prior releases (`v0.1.0` and `v0.2.0`) and
+wheel installations, clean production PyPI installation (`satypdf==0.2.1`),
+SHA-256 verification across PyPI and GitHub Release `v0.2.1` artifacts,
+offline six-call API checks, edge-case API checks, Ruff, `pip check`, Twine
+strict checks on the `0.2.1` wheel and source distribution, README Markdown and
+external URL checks, and isolated `pip-audit` scans across all runtime
+environments and `pyproject.toml` dependencies. Visual verification covers the
+regenerated two-page PDF showcases, a six-page complex stress-test PDF, OOXML
+plus headless Edge visual renders of all DOCX showcases and stress-test pages,
+and repeatable collision-free local execution plus self-export of
+`satypdf.ipynb`. Native Microsoft Word COM automation timed out at 25s, so
+interactive Microsoft Word pagination confirmation for the updated DOCX renders
+remains pending. All three releases (`v0.1.0`, `v0.2.0`, and `v0.2.1`) and
 their tags and local distribution archives remain preserved.
 
 Real saved-file export was verified on Windows in Jupyter Notebook, JupyterLab
@@ -215,9 +220,9 @@ the bundled and fallback fonts. [Compatibility matrix](COMPATIBILITY.md)
 
 The package foundation, Botanical V2 design, PDF engine, DOCX engine, platform
 compatibility, `v0.1.0` release, post-`v0.1.0` document structure and layout
-optimization, `v0.2.0` public GitHub release, and `v0.2.1` public documentation
-and Colab tutorial release preparation are complete for GitHub `v0.2.1` and
-PyPI distribution starting with `v0.2.1`.
+optimization, `v0.2.0` and `v0.2.1` GitHub releases, and production PyPI
+publication of `satypdf 0.2.1` (plus post-publication verification and unused
+workflow cleanup) are complete.
 
 Future verification can extend to Linux, macOS and hosted notebooks. Any
 future live-content work needs a supported frontend mechanism consistent

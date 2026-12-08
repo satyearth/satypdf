@@ -55,6 +55,10 @@ confirming zero secrets, zero machine-specific paths, zero external Word
 relationships or macros, zero PDF annotations/links, and zero known
 vulnerabilities from `pip-audit` across isolated Python 3.11.18, 3.12.10,
 3.13.18, and 3.14.10 environments as well as `pyproject.toml` dependencies.
+Post-publication checks also confirmed matching SHA-256 digests between PyPI
+`0.2.1` distributions and GitHub Release `v0.2.1` artifacts, verified a clean
+isolated `pip install satypdf==0.2.1` with offline export checks, and removed
+the unused Trusted Publishing workflow and `pypi` GitHub environment.
 
 Disposable local QA captures, logs and isolated frontend profiles contained
 machine-specific paths or session state. They were excluded from publication
@@ -65,9 +69,7 @@ locally and excluded from Git.
 Repository-local Git identity is configured with the GitHub noreply email
 (`76532016+satyearth@users.noreply.github.com`). The remote repository
 (`https://github.com/satyearth/satypdf`) is public with no embedded credentials.
-Only reviewed branches, tags, and validated release assets are published, using
-PyPI Trusted Publishing or scoped API tokens without storing credentials in the
-repository.
+Only reviewed branches, tags, and validated release assets are published.
 
 ## VS Code shared-state probe
 

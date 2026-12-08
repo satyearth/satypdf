@@ -62,8 +62,20 @@ also remains unverified in the absence of an authenticated Colab browser session
 
 The release requires Python 3.11 or later. Both distributions declare
 `Requires-Python: >=3.11`, and pip rejects them on Python 3.10. The verified
-Python 3.11–3.14 environments use Pillow 13.x (`Pillow>=13.0.0,<14`).
+Python 3.11–3.14 environments — plus a clean isolated production PyPI install
+(`pip install --no-cache-dir satypdf==0.2.1` with offline 6-call export
+checks) — use Pillow 13.x (`Pillow>=13.0.0,<14`).
 [Security review](SECURITY.md)
+
+### Shared environment & Streamlit/Pillow conflicts
+
+Because SatyPDF requires `Pillow>=13.0.0,<14` (excluding `GHSA-78g4-xqwv-q3g8`),
+installing it directly into shared or Anaconda `base` environments that hold
+older Pillow pins can trigger resolver conflicts. In particular, historical
+`streamlit` releases (`1.40.0`–`1.50.0`) declare `pillow<12,>=7.1.0`
+(`streamlit 1.68.0` uses `pillow<14,>=9.2.0`). Install SatyPDF in a clean
+virtual environment (`python -m venv .venv`) or a dedicated conda environment
+and leave Anaconda `base` untouched.
 
 ## Live retrieval investigation
 
