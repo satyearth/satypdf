@@ -2,68 +2,81 @@
 
 **Local-first Python notebook export to publication-quality PDF and editable DOCX.**
 
-[![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-193E32)](https://github.com/satyearth/satypdf/releases/tag/v0.2.0)
-[![Python >=3.11](https://img.shields.io/badge/python-%3E%3D3.11-193E32)](pyproject.toml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-B56B4D)](LICENSE)
+[![Version 0.2.1](https://img.shields.io/badge/version-0.2.1-193E32)](https://github.com/satyearth/satypdf/releases/tag/v0.2.1)
+[![Python >=3.11](https://img.shields.io/badge/python-%3E%3D3.11-193E32)](https://github.com/satyearth/satypdf/blob/main/pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-B56B4D)](https://github.com/satyearth/satypdf/blob/main/LICENSE)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/satyearth/satypdf/blob/main/satypdf.ipynb)
 
-> **Availability notice:** This GitHub repository is **private** (opening the Colab link requires authorized repository permissions), and **PyPI publication is pending**. Install SatyPDF from the validated [v0.2.0 release wheel](https://github.com/satyearth/satypdf/releases/tag/v0.2.0) or a local source checkout.
-
-SatyPDF converts saved `.ipynb` notebooks into clean PDF and editable Microsoft Word (`.docx`) documents without re-executing cells or adding promotional branding. Cell order and every saved output remain intact beneath their corresponding code cells.
+SatyPDF turns saved `.ipynb` notebooks into clean, publication-grade **PDF** and editable Microsoft Word (`.docx`) documents without re-executing notebook code or adding promotional branding. Saved cell order is preserved, and each saved output remains immediately beneath its code cell.
 
 <table>
   <tr>
-    <th width="50%">PDF Output (<a href="examples/botanical-showcase.pdf">botanical-showcase.pdf</a>)</th>
-    <th width="50%">Editable DOCX Output (<a href="examples/botanical-showcase.docx">botanical-showcase.docx</a>)</th>
+    <th>PDF Output (<a href="https://github.com/satyearth/satypdf/blob/main/examples/botanical-showcase.pdf">botanical-showcase.pdf</a>)</th>
+    <th>Editable DOCX Output (<a href="https://github.com/satyearth/satypdf/blob/main/examples/botanical-showcase.docx">botanical-showcase.docx</a>)</th>
   </tr>
   <tr>
     <td align="center">
-      <a href="examples/botanical-showcase.pdf">
-        <img src="examples/botanical-showcase.pdf-preview.png" alt="SatyPDF Botanical V2 PDF first-page preview" width="380" />
+      <a href="https://github.com/satyearth/satypdf/blob/main/examples/botanical-showcase.pdf">
+        <img src="https://raw.githubusercontent.com/satyearth/satypdf/main/examples/botanical-showcase.pdf-preview.png" alt="SatyPDF Botanical V2 PDF first-page preview" width="380" />
       </a>
     </td>
     <td align="center">
-      <a href="examples/botanical-showcase.docx">
-        <img src="examples/botanical-showcase.docx-preview.png" alt="SatyPDF Botanical V2 DOCX first-page preview" width="380" />
+      <a href="https://github.com/satyearth/satypdf/blob/main/examples/botanical-showcase.docx">
+        <img src="https://raw.githubusercontent.com/satyearth/satypdf/main/examples/botanical-showcase.docx-preview.png" alt="SatyPDF Botanical V2 DOCX first-page preview" width="380" />
       </a>
     </td>
   </tr>
 </table>
 
-*Pre-rendered from [botanical-showcase.ipynb](examples/botanical-showcase.ipynb). The DOCX preview reflects local OOXML and headless Edge rendering; interactive Microsoft Word pagination verification for v0.2.0 is pending.*
+*Pre-rendered from [botanical-showcase.ipynb](https://github.com/satyearth/satypdf/blob/main/examples/botanical-showcase.ipynb). The DOCX preview reflects local OOXML and headless Edge rendering; interactive Microsoft Word pagination verification for the updated layout remains pending.*
 
 ---
 
 ## Features
 
-- **Permanent Botanical V2 design:** Ivory paper (`#FCFAF5`), forest (`#193E32`), sage (`#EDEFE7`), and terracotta (`#B56B4D`) tokens paired with bundled SIL OFL Lora, Source Sans 3, and Source Code Pro typography.
-- **Faithful saved-output preservation:** Retains saved cell order and renders `stdout`/`stderr`, HTML and Markdown tables, static PNG/JPEG/SVG charts, JSON, warnings, tracebacks, and TeX equations without running notebook code.
-- **Structured tables & Markdown:** Proportional content-weighted column widths, column-aligned numeric headers, Markdown column alignments (`:---`, `:---:`, `---:`), nested bullet and ordered lists, and repeating headers across page breaks.
-- **Intelligent pagination:** Keeps compact code cells with their outputs, splits long code blocks and tracebacks cleanly across pages, and wraps wide tables into banded column groups repeating the first column.
-- **Dual-format fidelity:** Searchable, selectable PDF text alongside native editable Word headings, tables, code blocks, and supported Office Math (`m:oMath`) equations with local MathText fallback.
-- **Zero branding & local-only execution:** Subtle centered page numbers only; no telemetry, watermarks, external APIs, or implicit network calls.
+- **Permanent Botanical V2 design:** Ivory paper (`#FCFAF5`), forest (`#193E32`), sage (`#EDEFE7`), and terracotta (`#B56B4D`) tokens paired with bundled SIL OFL Lora, Source Sans 3, and Source Code Pro fonts.
+- **Zero re-execution:** Reads saved notebook files only and preserves all saved outputs (`stdout`/`stderr`, HTML and Markdown tables, PNG/JPEG/SVG charts, JSON, warnings, tracebacks, and TeX math) in original cell order.
+- **Publication typography & tables:** Proportional content-weighted column widths, column-aligned numeric headers, Markdown column alignments (`:---`, `:---:`, `---:`), nested bullet and ordered lists, and repeated headers across page breaks.
+- **Intelligent pagination:** Keeps compact code cells with their outputs, splits long code blocks and multi-page tracebacks smoothly, and bands wide tables while repeating the first column for row context.
+- **Searchable PDF & native editable DOCX:** Selectable PDF text alongside editable Word headings, code, tables, and Office Math (`m:oMath` for supported expressions with local MathText fallback).
+- **Local-only & unbranded:** Centered page numbers only; no watermarks, telemetry, external APIs, or implicit network requests.
 
 ---
 
 ## Installation
 
-SatyPDF `0.2.0` requires **Python 3.11 or later**. Because PyPI publication is pending and this repository is private, download the validated wheel (`satypdf-0.2.0-py3-none-any.whl`) or source archive from the [SatyPDF v0.2.0 Release](https://github.com/satyearth/satypdf/releases/tag/v0.2.0) and install locally:
+SatyPDF requires **Python 3.11 or later**. Standard PyPI availability begins with the **`v0.2.1`** release:
 
 ```shell
-# Install from the downloaded v0.2.0 release wheel
-python -m pip install satypdf-0.2.0-py3-none-any.whl
-
-# Or install from a local repository checkout / unpacked source archive
-python -m pip install .
+pip install satypdf
 ```
 
-> Do not run `pip install satypdf` yet—PyPI package distribution is pending release approval.
+In Google Colab, install inside a notebook cell with:
+
+```python
+%pip install satypdf
+```
+
+### Release archives & source installation
+
+Verified release wheels and source archives are also distributed via [GitHub Releases (`v0.2.1`)](https://github.com/satyearth/satypdf/releases/tag/v0.2.1):
+
+```shell
+# Install directly from the v0.2.1 Git tag
+pip install "git+https://github.com/satyearth/satypdf.git@v0.2.1"
+
+# Or install a downloaded release wheel
+pip install satypdf-0.2.1-py3-none-any.whl
+
+# Or install from a local checkout / unpacked source distribution
+pip install .
+```
 
 ---
 
 ## Quick start
 
-Save your notebook with its outputs, add this cell, and run it to create a sibling `.pdf` using the notebook's filename stem:
+Save your `.ipynb` notebook with its outputs, add this cell, and run it to write a sibling `.pdf` using the notebook's filename stem:
 
 ```python
 import satypdf
@@ -71,11 +84,13 @@ import satypdf
 satypdf.export()
 ```
 
+`satypdf.export()` returns a `pathlib.Path` pointing to the generated document. Calls without a custom filename (`()`, `"pdf"`, `"docs"`) write next to the saved notebook; custom destinations write to the given path (relative to the current working directory if not absolute).
+
 ---
 
 ## Export API (All Six Variants)
 
-Run one call per export. `satypdf.export` takes at most one positional argument and returns a `pathlib.Path`. Existing destination files are never overwritten (`ExportDestinationError` is raised). Standalone `satypdf.export(...)` cells and cells tagged `satypdf-export` are omitted from exported documents automatically.
+`satypdf.export` takes at most one positional argument, preserves the source notebook byte-for-byte, and refuses to overwrite any existing destination file (raising `ExportDestinationError`). Standalone `satypdf.export(...)` cells and cells tagged `satypdf-export` are automatically omitted from exports.
 
 ```python
 import satypdf
@@ -88,57 +103,65 @@ satypdf.export("analysis.docs")
 satypdf.export("analysis.docx")
 ```
 
-| Call | Output format | Destination rule |
-| --- | --- | --- |
-| `satypdf.export()` | PDF | Sibling `<notebook_stem>.pdf` |
-| `satypdf.export("pdf")` | PDF | Sibling `<notebook_stem>.pdf` (same target as `export()`) |
-| `satypdf.export("docs")` | DOCX | Sibling `<notebook_stem>.docx` |
-| `satypdf.export("analysis.pdf")` | PDF | Custom local path `analysis.pdf` |
-| `satypdf.export("analysis.docs")` | DOCX | Custom local path normalized to `analysis.docx` |
-| `satypdf.export("analysis.docx")` | DOCX | Custom local path `analysis.docx` |
+Run **one call per target destination** to avoid filename collisions:
+
+1. **`satypdf.export()`** — Exports a **PDF** next to the active saved notebook using its stem (`<notebook_stem>.pdf`).
+2. **`satypdf.export("pdf")`** — Explicitly selects **PDF** using `<notebook_stem>.pdf`. Calling this after `satypdf.export()` on the same notebook raises `ExportDestinationError` unless the first file is moved or removed.
+3. **`satypdf.export("docs")`** — Selects editable **DOCX** next to the active saved notebook using `<notebook_stem>.docx`.
+4. **`satypdf.export("analysis.pdf")`** — Exports a **PDF** to `analysis.pdf` in the current working directory (or to an explicit local path if given).
+5. **`satypdf.export("analysis.docs")`** — Selects **DOCX** and normalizes the `.docs` extension to `analysis.docx`.
+6. **`satypdf.export("analysis.docx")`** — Exports an editable **DOCX** to `analysis.docx`. Because variant 5 also normalizes to `analysis.docx`, running both in the same directory requires moving or using separate directories/filenames.
 
 ---
 
-## Google Colab Tutorial
+## Saved-Notebook Workflow & Google Colab Tutorial
 
-See [satypdf.ipynb](satypdf.ipynb) (or launch via the **Open in Colab** badge above if you have access to this private repository) for a step-by-step walkthrough covering:
+Because notebook kernels do not have a portable API to read unsaved frontend cell contents, SatyPDF always reads a **saved `.ipynb` snapshot**:
 
-1. Uploading and installing `satypdf-0.2.0-py3-none-any.whl` in Colab (Python ≥ 3.11).
-2. Exporting saved notebooks via `SATYPDF_NOTEBOOK_PATH` (required because Colab does not expose live unsaved frontend state to the kernel).
-3. Collision-free demonstrations of all six `satypdf.export()` variants with sample Markdown, DataFrames, Matplotlib charts, and equations.
-4. Downloading generated PDF and DOCX files with `google.colab.files.download()`.
+- **Jupyter Notebook / JupyterLab / VS Code Jupyter:** Save the notebook with its outputs before calling `satypdf.export(...)`.
+- **Hosted notebooks & explicit paths:** Set `SATYPDF_NOTEBOOK_PATH` to the path of a saved `.ipynb` file (for example, a downloaded or uploaded `.ipynb` copy).
+- **Standalone Python scripts:** If a directory contains a single `.ipynb` file, `satypdf.export(...)` discovers it automatically.
+
+Open the interactive [Google Colab Tutorial (`satypdf.ipynb`)](https://github.com/satyearth/satypdf/blob/main/satypdf.ipynb) via [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/satyearth/satypdf/blob/main/satypdf.ipynb) to walk through `%pip install satypdf`, sample DataFrame/chart/equation exports, collision-free demonstrations of all six API variants, and `google.colab.files.download()`.
 
 ---
 
 ## Example Documents
 
-Downloadable synthetic fixtures and their v0.2.0 PDF and DOCX exports are included in [`examples/`](examples) and attached to the [SatyPDF v0.2.0 Release](https://github.com/satyearth/satypdf/releases/tag/v0.2.0):
+Synthetic saved notebooks and their exported PDF and DOCX showcases are located in [`examples/`](https://github.com/satyearth/satypdf/tree/main/examples) (and packaged inside the `.tar.gz` source distribution):
 
 | Example | Saved notebook | PDF | Editable DOCX |
 | --- | --- | --- | --- |
-| Botanical field journal | [botanical-showcase.ipynb](examples/botanical-showcase.ipynb) | [PDF](examples/botanical-showcase.pdf) | [DOCX](examples/botanical-showcase.docx) |
-| Referral turnaround analytics | [data-analytics-showcase.ipynb](examples/data-analytics-showcase.ipynb) | [PDF](examples/data-analytics-showcase.pdf) | [DOCX](examples/data-analytics-showcase.docx) |
-| Building energy model | [machine-learning-showcase.ipynb](examples/machine-learning-showcase.ipynb) | [PDF](examples/machine-learning-showcase.pdf) | [DOCX](examples/machine-learning-showcase.docx) |
+| Botanical field journal | [botanical-showcase.ipynb](https://github.com/satyearth/satypdf/blob/main/examples/botanical-showcase.ipynb) | [PDF](https://github.com/satyearth/satypdf/blob/main/examples/botanical-showcase.pdf) | [DOCX](https://github.com/satyearth/satypdf/blob/main/examples/botanical-showcase.docx) |
+| Referral turnaround analytics | [data-analytics-showcase.ipynb](https://github.com/satyearth/satypdf/blob/main/examples/data-analytics-showcase.ipynb) | [PDF](https://github.com/satyearth/satypdf/blob/main/examples/data-analytics-showcase.pdf) | [DOCX](https://github.com/satyearth/satypdf/blob/main/examples/data-analytics-showcase.docx) |
+| Building energy model | [machine-learning-showcase.ipynb](https://github.com/satyearth/satypdf/blob/main/examples/machine-learning-showcase.ipynb) | [PDF](https://github.com/satyearth/satypdf/blob/main/examples/machine-learning-showcase.pdf) | [DOCX](https://github.com/satyearth/satypdf/blob/main/examples/machine-learning-showcase.docx) |
 
-These sample notebooks contain code excerpts with prefilled outputs; export them directly without re-running the excerpt cells. See [CHANGELOG.md](CHANGELOG.md) for release notes.
-
----
-
-## Compatibility & Limitations
-
-- **Verified environments:** Windows x64 (`Python 3.11.18`, `3.12.10`, `3.13.18`, and `3.14.10`) with clean wheel installs and full test coverage; real saved-file exports verified on Windows in Jupyter Notebook 7, JupyterLab 4, and VS Code Jupyter. Full details in [Compatibility Matrix](docs/COMPATIBILITY.md).
-- **Unverified platforms:** Linux, macOS, hosted Google Colab, and hosted Kaggle remain unverified end-to-end. Interactive Microsoft Word pagination verification for v0.2.0 `.docx` renders remains pending (OOXML and headless Edge checks passed after headless Word COM timed out).
-- **Saved-snapshot workflow:** Export reads saved `.ipynb` files only. Save after editing or running cells, or set `SATYPDF_NOTEBOOK_PATH` to a saved `.ipynb` copy.
-- **Static representations & TeX:** Interactive JavaScript charts (Plotly, Bokeh, Vega, ipywidgets, SatyArt interactive views) require a saved static raster (`image/png`, `image/jpeg`, etc.) or self-contained SVG (`image/svg+xml`). Word supports editable fractions, roots, and scripts; other expressions render locally via Matplotlib MathText. Unsupported TeX or missing PDF glyph coverage raises an explicit error rather than silently dropping data.
+These fixtures include prefilled saved outputs; export them directly without executing the excerpt cells. Release wheels and source archives are published on [GitHub Releases](https://github.com/satyearth/satypdf/releases) (see [CHANGELOG.md](https://github.com/satyearth/satypdf/blob/main/CHANGELOG.md)).
 
 ---
 
-## Privacy & Security
+## Troubleshooting
 
-Export runs entirely offline on local files, leaves source `.ipynb` files byte-for-byte intact, disables HTML execution, validates SVG XML via `defusedxml` without external resource loading, enforces MIME-matching Pillow raster decoders, and stages atomic non-overwriting writes. Exports reproduce authored notebook content and may retain metadata embedded in original image assets. See [Security Review](docs/SECURITY.md), [Architecture Blueprint](docs/BLUEPRINT.md), and [Project Progress](docs/PROGRESS.md).
+| Error | Cause | Resolution |
+| --- | --- | --- |
+| `NotebookNotFoundError` | No single saved `.ipynb` could be identified automatically (e.g. hosted Colab/Kaggle or non-local URI). | Save a `.ipynb` copy locally and set `SATYPDF_NOTEBOOK_PATH` to its path. |
+| `NotebookUnsavedError` | Kernel execution history conflicts with the saved file on disk. | Save the notebook (`Ctrl+S`) with updated outputs before exporting. |
+| `NotebookAmbiguousError` | Multiple `.ipynb` files exist in the directory outside a matched kernel session. | Run inside a matched notebook kernel or set `SATYPDF_NOTEBOOK_PATH`. |
+| `ExportDestinationError` | Destination file already exists or path cannot be resolved safely. | Delete/rename the existing output file or pass a new custom filename. |
+| `UnsupportedFormatError` | Unsupported format keyword, file extension, or non-local path (network share/device name). | Pass `()`, `"pdf"`, `"docs"`, or a local filename ending in `.pdf`, `.docs`, or `.docx`. |
+| `UnsupportedOutputError` | Saved output is interactive-only (Plotly/Bokeh/Vega/widget without static MIME), malformed HTML/SVG, or unsupported control chars. | Save a static PNG/JPEG/SVG or plain HTML table output in the notebook. |
+| `UnsupportedMathError` | Saved TeX uses commands outside Matplotlib MathText's supported subset. | Simplify or rewrite the expression using standard MathText-compatible TeX. |
+
+---
+
+## Compatibility, Privacy & Limitations
+
+- **Verified environments:** Windows x64 (`Python 3.11`, `3.12`, `3.13`, and `3.14`) with clean wheel installs, full test passes, and Windows Jupyter Notebook 7, JupyterLab 4, and VS Code Jupyter local-kernel exports ([Compatibility Matrix](https://github.com/satyearth/satypdf/blob/main/docs/COMPATIBILITY.md)).
+- **Unverified platforms:** Linux, macOS, hosted Google Colab, and hosted Kaggle remain unverified end-to-end. Interactive Microsoft Word pagination verification for the updated DOCX layout remains pending (OOXML structure checks and headless Edge renders passed after headless Word COM timed out).
+- **Privacy & security:** Export executes neither notebook code nor HTML scripts, validates SVGs via `defusedxml` without external resources, enforces MIME-strict Pillow raster decoding, and performs zero network calls ([Security Review](https://github.com/satyearth/satypdf/blob/main/docs/SECURITY.md), [Architecture Blueprint](https://github.com/satyearth/satypdf/blob/main/docs/BLUEPRINT.md), [Progress Record](https://github.com/satyearth/satypdf/blob/main/docs/PROGRESS.md)).
 
 ---
 
 ## License
 
-SatyPDF is licensed under the [MIT License](LICENSE). Bundled typography (Lora, Source Sans 3, Source Code Pro) is licensed under the [SIL Open Font License](src/satypdf/fonts/ATTRIBUTION.txt).
+SatyPDF is licensed under the [MIT License](https://github.com/satyearth/satypdf/blob/main/LICENSE). Bundled fonts (Lora, Source Sans 3, Source Code Pro) are licensed under the [SIL Open Font License](https://github.com/satyearth/satypdf/blob/main/src/satypdf/fonts/ATTRIBUTION.txt).
