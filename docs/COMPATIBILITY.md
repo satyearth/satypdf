@@ -46,17 +46,19 @@ with its shared storage redirected to the workspace.
 
 | Operating system | Python | Status |
 | --- | --- | --- |
-| Windows x64 | 3.11.18, 3.12.10, 3.13.18, 3.14.10 | 73 tests passed in each v0.2.0 wheel/workspace environment |
-| Linux | None tested | No usable WSL distribution on the verification host |
+| Windows x64 | 3.11.18, 3.12.10, 3.13.18, 3.14.10 | 73 tests passed in each v0.2.1 wheel/workspace environment |
+| Linux | None tested | No WSL Linux distribution configured on the verification host (`wsl --status` unavailable) |
 | macOS | None tested | No macOS host available |
 
 The Windows tests cover clean wheel installs, all six public calls offline,
 Unicode and space-containing paths, destination collisions, temporary cleanup,
 embedded fonts, and both renderers across Python 3.11.18, 3.12.10, 3.13.18,
-and 3.14.10. PDF showcases and OOXML/Edge-rendered DOCX previews match at two
-pages each (and six pages on the stress-test notebook), while interactive
-Microsoft Word pagination verification for the updated `0.2.0` DOCX layout
-remains pending after headless Word COM timed out at 25 seconds.
+and 3.14.10, along with sequential local validation of `satypdf.ipynb`. PDF
+showcases and OOXML/Edge-rendered DOCX previews match at two pages each (and
+six pages on the stress-test notebook), while interactive Microsoft Word
+pagination verification for the updated DOCX layout remains pending after
+headless Word COM timed out at 25 seconds. Live hosted Google Colab execution
+also remains unverified in the absence of an authenticated Colab browser session.
 
 The release requires Python 3.11 or later. Both distributions declare
 `Requires-Python: >=3.11`, and pip rejects them on Python 3.10. The verified

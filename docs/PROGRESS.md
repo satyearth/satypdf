@@ -176,3 +176,31 @@ from PyPI in a clean environment.
   3.12.10, 3.13.18, and 3.14.10. Interactive native Word pagination confirmation,
   Linux/macOS, hosted Colab/Kaggle verification, and PyPI publication remain open.
 
+## Phase 8 — Public v0.2.1 documentation, Colab tutorial & release preparation
+
+**Status: release-ready locally for v0.2.1 GitHub Release and PyPI publication.**
+
+- [x] Audited remote GitHub visibility (`https://github.com/satyearth/satypdf`
+  verified public via HTTP 200) and PyPI name lookup (`404` on `/pypi/satypdf/json`
+  and `/simple/satypdf/` while confirming `pypi.org/project/satypdf/` returns
+  Cloudflare challenge without unauthenticated bypass). Preserved existing
+  `v0.1.0` and `v0.2.0` Git tags, GitHub releases, and local `dist/` archives.
+- [x] Finalized `README.md` with absolute GitHub URLs and preview images,
+  removed outdated private-repo and pending-publication notices, documented
+  standard PyPI installation (`pip install satypdf`, starting with `v0.2.1`)
+  and `v0.2.1` GitHub Release alternatives, clarified notebook-sibling vs.
+  working-directory custom paths, and documented Python `>=3.11`, all six
+  `satypdf.export()` variants, `ExportDestinationError`, and `UnsupportedFormatError`.
+- [x] Finalized `satypdf.ipynb` for Google Colab (`%pip install satypdf`,
+  Python `>= 3.11` check, non-destructive `tempfile.mkdtemp` workspaces restoring
+  `cwd` and `SATYPDF_NOTEBOOK_PATH`, resolved absolute output paths prior to
+  download, live Matplotlib/HTML DataFrame/equation outputs, separated six-variant
+  demos, clean Ruff checks, and repeatable local + self-export validation;
+  hosted Colab/Kaggle runtimes remain unverified without authenticated sessions).
+- [x] Updated `0.2.1` metadata and documentation (`pyproject.toml`,
+  `src/satypdf/__init__.py`, `CHANGELOG.md`, `docs/BLUEPRINT.md`,
+  `docs/COMPATIBILITY.md`, and `docs/SECURITY.md`), rebuilt reproducible
+  wheel/sdist artifacts (`twine check --strict`), and verified `pytest` (`73 passed`),
+  `ruff`, `pip check`, security/privacy scans, clean wheel installs + `pip-audit`
+  across Python 3.11.18, 3.12.10, 3.13.18, and 3.14.10.
+

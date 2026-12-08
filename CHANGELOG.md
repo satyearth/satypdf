@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.1
+
+- Refine `README.md` for public GitHub (`v0.2.1`) and PyPI distribution:
+  use `pip install satypdf` (PyPI availability begins with `v0.2.1`) alongside
+  verified GitHub Releases (`v0.2.1`) and source instructions, use absolute
+  GitHub URLs and preview images, clarify sibling vs. working-directory
+  destination paths, document Python `>=3.11`, all six `satypdf.export()`
+  variants, collision prevention, and `UnsupportedFormatError`.
+- Finalize `satypdf.ipynb` for Google Colab and local runs: use `%pip install satypdf`,
+  replace destructive `shutil.rmtree` cleanup with unique temporary workspaces,
+  preserve caller working directory and `SATYPDF_NOTEBOOK_PATH`, resolve absolute
+  output paths before downloads, add real Matplotlib/HTML DataFrame/math outputs,
+  document all six API variants without collisions, and clean Ruff lint issues.
+- Reconcile documentation (`docs/BLUEPRINT.md`, `docs/COMPATIBILITY.md`,
+  `docs/SECURITY.md`, `docs/PROGRESS.md`) with the public `v0.2.1` release and
+  preserve `v0.1.0` and `v0.2.0` artifacts.
+
 ## 0.2.0
 
 - Improve document structure, vertical rhythm, and Botanical V2 small-text

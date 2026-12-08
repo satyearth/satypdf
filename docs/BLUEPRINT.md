@@ -190,17 +190,19 @@ the reason for the Python minimum, and the local data boundaries.
 
 ## Verification and limits
 
-Windows v0.2.0 verification covered Python 3.11.18, 3.12.10, 3.13.18 and
-3.14.10. All 73 tests passed in each environment, including clean wheel
-installations, offline six-call API checks, Ruff, `pip check`, Twine checks on
-the `0.2.0` wheel and source distribution, and isolated `pip-audit 2.10.1`
-scans across all runtime environments and `pyproject.toml` dependencies. Visual
+Windows `0.2.1` release verification covered Python 3.11.18, 3.12.10,
+3.13.18 and 3.14.10. All 73 tests passed in each environment, including clean
+wheel installations, offline six-call API checks, edge-case API checks, Ruff,
+`pip check`, Twine strict checks on the `0.2.1` wheel and source distribution,
+README Markdown and external URL checks, and isolated `pip-audit` scans across
+all runtime environments and `pyproject.toml` dependencies. Visual
 verification covers the regenerated two-page PDF showcases, a six-page complex
 stress-test PDF, OOXML plus headless Edge visual renders of all DOCX showcases
-and stress-test pages, and local export and sequential execution validation of
-`satypdf.ipynb`. Native Microsoft Word COM automation timed out at 25s, so
-interactive Microsoft Word pagination confirmation for the updated DOCX renders
-remains pending. The `v0.1.0` tag and distributions remain preserved.
+and stress-test pages, and repeatable collision-free local execution plus
+self-export of `satypdf.ipynb`. Native Microsoft Word COM automation timed out
+at 25s, so interactive Microsoft Word pagination confirmation for the updated
+DOCX renders remains pending. Both prior releases (`v0.1.0` and `v0.2.0`) and
+their tags and local distribution archives remain preserved.
 
 Real saved-file export was verified on Windows in Jupyter Notebook, JupyterLab
 and VS Code Jupyter. Linux, macOS and hosted Colab and Kaggle remain unverified.
@@ -213,9 +215,9 @@ the bundled and fallback fonts. [Compatibility matrix](COMPATIBILITY.md)
 
 The package foundation, Botanical V2 design, PDF engine, DOCX engine, platform
 compatibility, `v0.1.0` release, post-`v0.1.0` document structure and layout
-optimization, `satypdf.ipynb` Colab tutorial, and `v0.2.0` private GitHub
-release preparation are complete. PyPI publication remains pending until
-explicitly authorized.
+optimization, `v0.2.0` public GitHub release, and `v0.2.1` public documentation
+and Colab tutorial release preparation are complete for GitHub `v0.2.1` and
+PyPI distribution starting with `v0.2.1`.
 
 Future verification can extend to Linux, macOS and hosted notebooks. Any
 future live-content work needs a supported frontend mechanism consistent

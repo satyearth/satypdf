@@ -48,24 +48,26 @@ contained no promotional branding, PDF actions or annotations, Word macros, or
 external Word relationships. The MIT attribution and font copyright notices
 are intentional.
 
-A refreshed audit for the `0.2.0` release rescanned all candidate source, test,
-documentation, fixture, tutorial (`satypdf.ipynb`), showcase, and preview files
-(`src/`, `tests/`, `docs/`, `examples/`, root files), confirming zero secrets,
-zero machine-specific paths, zero external Word relationships or macros, zero
-PDF annotations/links, and zero known vulnerabilities from `pip-audit 2.10.1`
-across isolated Python 3.11.18, 3.12.10, 3.13.18, and 3.14.10 environments as
-well as `pyproject.toml` runtime dependencies.
+A refreshed audit for the `0.2.1` release rescanned all candidate
+source, test, documentation, fixture, `README.md`, `satypdf.ipynb`, showcase,
+and preview files (`src/`, `tests/`, `docs/`, `examples/`, root files),
+confirming zero secrets, zero machine-specific paths, zero external Word
+relationships or macros, zero PDF annotations/links, and zero known
+vulnerabilities from `pip-audit` across isolated Python 3.11.18, 3.12.10,
+3.13.18, and 3.14.10 environments as well as `pyproject.toml` dependencies.
 
 Disposable local QA captures, logs and isolated frontend profiles contained
 machine-specific paths or session state. They were excluded from publication
 and removed during cleanup. The ignore rules exclude private notebooks, local
-configuration and common credential files. The final `dist/` files are kept
+configuration and common credential files. The built `dist/` archives are kept
 locally and excluded from Git.
 
 Repository-local Git identity is configured with the GitHub noreply email
-(`76532016+satyearth@users.noreply.github.com`), and the remote HTTPS
-repository remains private with no embedded credentials. Only reviewed branches,
-tags, and validated release assets are published.
+(`76532016+satyearth@users.noreply.github.com`). The remote repository
+(`https://github.com/satyearth/satypdf`) is public with no embedded credentials.
+Only reviewed branches, tags, and validated release assets are published, using
+PyPI Trusted Publishing or scoped API tokens without storing credentials in the
+repository.
 
 ## VS Code shared-state probe
 
