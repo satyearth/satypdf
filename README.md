@@ -2,7 +2,8 @@
 
 **Local-first Python notebook export to publication-quality PDF and editable DOCX.**
 
-[![Version 0.2.1](https://img.shields.io/badge/version-0.2.1-193E32)](https://github.com/satyearth/satypdf/releases/tag/v0.2.1)
+[![PyPI](https://img.shields.io/pypi/v/satypdf?color=193E32)](https://pypi.org/project/satypdf/)
+[![GitHub release](https://img.shields.io/badge/release-v0.2.1-193E32)](https://github.com/satyearth/satypdf/releases/tag/v0.2.1)
 [![Python >=3.11](https://img.shields.io/badge/python-%3E%3D3.11-193E32)](https://github.com/satyearth/satypdf/blob/main/pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-B56B4D)](https://github.com/satyearth/satypdf/blob/main/LICENSE)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/satyearth/satypdf/blob/main/satypdf.ipynb)
@@ -45,9 +46,11 @@ SatyPDF turns saved `.ipynb` notebooks into clean, publication-grade **PDF** and
 
 ## Installation
 
-SatyPDF requires **Python 3.11 or later**. Standard PyPI availability begins with the **`v0.2.1`** release:
+SatyPDF requires **Python 3.11 or later** and is available on PyPI starting with **`v0.2.1`**. Install inside a **clean isolated environment**:
 
 ```shell
+python -m venv .venv
+# Activate the virtual environment, then:
 pip install satypdf
 ```
 
@@ -56,6 +59,8 @@ In Google Colab, install inside a notebook cell with:
 ```python
 %pip install satypdf
 ```
+
+> **Isolated environments & Streamlit/Pillow dependency conflicts:** SatyPDF enforces `Pillow>=13.0.0,<14` to exclude Pillow `<=12.3.0` ([GHSA-78g4-xqwv-q3g8](https://github.com/python-pillow/Pillow/security/advisories/GHSA-78g4-xqwv-q3g8)). Shared or Anaconda `base` environments containing packages with older Pillow caps — such as `streamlit` `1.40.0`–`1.50.0`, which pin `pillow<12,>=7.1.0` (`streamlit 1.68.0` updates this to `pillow<14,>=9.2.0`) — will fail dependency resolution or risk breaking existing packages if Pillow is upgraded in place. Always use a separate virtual environment (`python -m venv ...`) or a dedicated conda environment (`conda create -n satypdf python=3.12 -y`), and leave Anaconda `base` unmodified.
 
 ### Release archives & source installation
 
