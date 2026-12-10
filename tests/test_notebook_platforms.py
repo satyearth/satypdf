@@ -110,6 +110,48 @@ def test_vscode_rejects_nonfile_notebook_uri(tmp_path, monkeypatch):
         detection.detect_notebook_path(cwd=tmp_path, environ={})
 
 
+@pytest.mark.parametrize("frontend", ["jupyter", "vscode"])
+def test_saved_edit_keeps_the_recorded_output(tmp_path, monkeypatch, frontend):
+    path = tmp_path / "notebook.ipynb"
+    prior = "print('saved output')"
+    saved(path, code=prior + "  # edited after running")
+    if frontend == "vscode":
+        uri = path.as_uri().replace("file:", "vscode-notebook-cell:")
+        previous_id, current_id = uri + "#W1sZmlsZQ", uri + "#W2sZmlsZQ"
+        environment = {}
+    else:
+        previous_id, current_id = "saved-data", "export-cell"
+        environment = {"JPY_SESSION_NAME": str(path)}
+    shell = install_kernel(
+        monkeypatch, cell_id=current_id, source="\r\n\t\r\n" + EXPORT + " \t\r\n",
+        history=[prior],
+    )
+    shell.last_execution_result = SimpleNamespace(
+        execution_count=1, info=SimpleNamespace(raw_cell=prior, cell_id=previous_id),
+    )
+    with pytest.warns(RuntimeWarning):
+        result = detection.discover_notebook(cwd=tmp_path, environ=environment)
+    assert result.snapshot.cells[0].source.endswith("# edited after running")
+
+
+def test_waits_for_an_in_flight_save(tmp_path, monkeypatch):
+    path = tmp_path / "notebook.ipynb"
+    saved(path, count=None)
+    install_kernel(monkeypatch, history=["print('data saved')"])
+    actual_sleep = detection.time.sleep
+
+    def finish_save(delay):
+        saved(path, count=1)
+        actual_sleep(delay)
+
+    monkeypatch.setattr(detection.time, "sleep", finish_save)
+    with pytest.warns(RuntimeWarning):
+        result = detection.discover_notebook(
+            cwd=tmp_path, environ={"JPY_SESSION_NAME": str(path)},
+        )
+    assert result.snapshot.cells[0].execution_count == 1
+
+
 @pytest.mark.parametrize(
     ("marker", "platform"),
     [("COLAB_RELEASE_TAG", "Google Colab"), ("KAGGLE_KERNEL_RUN_TYPE", "Kaggle")],

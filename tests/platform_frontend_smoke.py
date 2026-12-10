@@ -268,6 +268,37 @@ def verify_rename(base, token, root, browser_context):
     print("JupyterLab recovered a same-directory rename with the existing kernel.", flush=True)
 
 
+def verify_saved_edit(base, token, root, browser_context, *, expect_failure=False):
+    for frontend in ("/lab/tree/", "/notebooks/"):
+        notebook = root / frontend.split("/")[1] / "SavedEdit" / "Café study.ipynb"
+        fixture(notebook, None, live_probe=True)
+        page = editor_page(browser_context, base, token, frontend, root, notebook)
+        live = run_cell(page, -2)
+        live.locator(".jp-OutputArea-output").get_by_text("live probe", exact=True).wait_for()
+        live.locator(".cm-content").click()
+        page.keyboard.press("End")
+        page.keyboard.insert_text("  # edited after execution")
+        page.keyboard.press("Control+s")
+        for _ in range(100):
+            cell = nbformat.read(notebook, as_version=4).cells[-2]
+            if "edited after execution" in cell.source and cell.outputs:
+                break
+            page.wait_for_timeout(100)
+        else:
+            raise AssertionError("The edited cell and its last output were not saved.")
+        export = run_cell(page)
+        if expect_failure:
+            export.get_by_text("NotebookUnsavedError").first.wait_for(timeout=10_000)
+        else:
+            target = notebook.with_suffix(".pdf")
+            wait_for_file(page, target)
+            text = " ".join(p.extract_text() for p in PdfReader(target).pages)
+            assert "edited after execution" in text and "live probe" in text
+        page.close()
+        print(f"{frontend} saved edit: {'reproduced rejection' if expect_failure else 'passed'}",
+              flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scratch", type=Path, default=None)
@@ -296,6 +327,7 @@ def main():
                   f"IPykernel {version('ipykernel')}, browser {browser.version}", flush=True)
             if not args.rename_only:
                 verify_notebooks(base, token, root, args.satyart_notebook, context)
+                verify_saved_edit(base, token, root, context)
             verify_rename(base, token, root, context)
             browser.close()
 

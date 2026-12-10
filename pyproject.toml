@@ -23,7 +23,6 @@ classifiers = [
 ]
 dependencies = [
     "nbformat>=5.9,<6",
-    "ipython>=8.10,<10",
     "Pygments>=2.17,<3",
     "markdown-it-py>=3,<5",
     "matplotlib>=3.8,<4",

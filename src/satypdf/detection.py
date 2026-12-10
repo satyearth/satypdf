@@ -1,18 +1,21 @@
 """Conservative resolution of saved notebook paths."""
 
 import os
+import sys
+import time
 import warnings
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from IPython import get_ipython
 from nbformat import NotebookNode
 
 from satypdf.arguments import validate_local_path
 from satypdf.errors import (
     NotebookAmbiguousError,
     NotebookNotFoundError,
+    NotebookReadError,
+    NotebookUnsavedError,
     UnsupportedFormatError,
 )
 from satypdf.extraction import read_saved_notebook
@@ -25,6 +28,12 @@ NOTEBOOK_PATH_ENV = "SATYPDF_NOTEBOOK_PATH"
 class NotebookSource:
     path: Path
     snapshot: NotebookNode | None = None
+
+
+def get_ipython() -> object | None:
+    """Use the shell the frontend already started, when one is available."""
+    get_shell = getattr(sys.modules.get("IPython"), "get_ipython", None)
+    return get_shell() if callable(get_shell) else None
 
 
 def detect_notebook_path(
@@ -130,8 +139,7 @@ def _from_kernel(
         )
 
     canonical = _validated_path(selected, base)
-    _, snapshot = read_saved_notebook(canonical)
-    verify_snapshot(snapshot, context)
+    snapshot = _verified_snapshot(canonical, context)
     reason = "a matching saved cell after a rename" if renamed else "the kernel's path hint"
     warnings.warn(
         f"Using the saved notebook at {canonical} from {reason}. "
@@ -141,6 +149,30 @@ def _from_kernel(
         stacklevel=4,
     )
     return NotebookSource(canonical, snapshot)
+
+
+def _verified_snapshot(path: Path, context: KernelContext) -> NotebookNode:
+    # The frontend can finish writing an already-requested save during execution.
+    # Re-read only after an observed change and never substitute a different path.
+    def file_stamp() -> tuple[int, int, int] | None:
+        try:
+            stat = path.stat()
+        except OSError:
+            return None
+        return stat.st_ino, stat.st_mtime_ns, stat.st_size
+
+    deadline = time.monotonic() + 0.3
+    while True:
+        stamp = file_stamp()
+        try:
+            _, snapshot = read_saved_notebook(path)
+            verify_snapshot(snapshot, context)
+            return snapshot
+        except (NotebookReadError, NotebookUnsavedError):
+            while time.monotonic() < deadline and file_stamp() == stamp:
+                time.sleep(0.02)
+            if time.monotonic() >= deadline:
+                raise
 
 
 def _nearby_notebooks(base: Path) -> list[Path]:
