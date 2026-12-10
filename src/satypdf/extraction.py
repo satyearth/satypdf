@@ -1,6 +1,7 @@
 """Validated, non-executing extraction of saved notebook contents."""
 
 import ast
+import os
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,6 +13,7 @@ from satypdf.design.markdown import parse_markdown, title_text
 from satypdf.errors import NotebookReadError
 
 EXPORT_CELL_TAG = "satypdf-export"
+MAX_NOTEBOOK_BYTES = 256 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -46,7 +48,14 @@ def extract_notebook(path: str | Path) -> ExtractedNotebook:
 def read_saved_notebook(notebook_path: Path) -> tuple[Path, nbformat.NotebookNode]:
     try:
         resolved_path = notebook_path.resolve(strict=True)
-        notebook = nbformat.read(resolved_path, as_version=4)
+        with resolved_path.open("rb") as source:
+            size = os.fstat(source.fileno()).st_size
+            if size > MAX_NOTEBOOK_BYTES:
+                raise NotebookReadError(f"Saved notebook exceeds 256 MiB: {notebook_path}.")
+            payload = source.read(min(size + 1, MAX_NOTEBOOK_BYTES))
+            if source.read(1):
+                raise NotebookReadError(f"Saved notebook changed while reading: {notebook_path}.")
+        notebook = nbformat.reads(payload.decode("utf-8"), as_version=4)
         nbformat.validate(notebook)
     except (
         AttributeError,
@@ -124,18 +133,51 @@ def is_export_only(source: str) -> bool:
         return False
     if not statements:
         return False
-    *setup, statement = statements
-    if setup and not (
-        len(setup) == 1
-        and isinstance(setup[0], ast.Import)
-        and len(setup[0].names) == 1
-        and setup[0].names[0].name == "satypdf"
-        and setup[0].names[0].asname is None
+    first = statements[0]
+    if (
+        isinstance(first, ast.Import) and len(first.names) == 1
+        and first.names[0].name == "satypdf" and first.names[0].asname is None
     ):
+        statements = statements[1:]
+    names: set[str] = set()
+    exported = False
+    for statement in statements:
+        if isinstance(statement, ast.Assign) and isinstance(statement.targets[0], ast.Name):
+            if len(statement.targets) != 1 or not _export_call(statement.value):
+                return False
+            names.add(statement.targets[0].id)
+            exported = True
+        elif isinstance(statement, ast.Expr):
+            value = statement.value
+            if _export_call(value):
+                exported = True
+            elif isinstance(value, ast.Name) and value.id in names:
+                continue
+            elif _simple_call(value, "print"):
+                argument = value.args[0]
+                if _simple_call(argument, "str"):
+                    argument = argument.args[0]
+                if _export_call(argument):
+                    exported = True
+                elif not isinstance(argument, ast.Name) or argument.id not in names:
+                    return False
+            else:
+                return False
+        else:
+            return False
+    return exported
+
+
+def _simple_call(node: ast.AST, name: str) -> bool:
+    return (
+        isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+        and node.func.id == name and len(node.args) == 1 and not node.keywords
+    )
+
+
+def _export_call(call: ast.AST) -> bool:
+    if not isinstance(call, ast.Call):
         return False
-    if not isinstance(statement, ast.Expr) or not isinstance(statement.value, ast.Call):
-        return False
-    call = statement.value
     function = call.func
     return (
         isinstance(function, ast.Attribute)
