@@ -237,8 +237,13 @@ def verify_notebooks(base, token, root, chart, browser_context):
     live.locator(".jp-OutputArea-output").get_by_text("live probe", exact=True).wait_for()
     assert not nbformat.read(notebook, as_version=4).cells[-2].outputs
     export_cell = run_cell(page)
-    export_cell.locator(".jp-OutputArea-output").get_by_text("NotebookUnsavedError").first.wait_for()
-    assert not notebook.with_suffix(".pdf").exists()
+    export_cell.locator(".jp-OutputArea-output").get_by_text(
+        "Unsaved editor changes and outputs are excluded.", exact=False,
+    ).first.wait_for()
+    target = notebook.with_suffix(".pdf")
+    wait_for_file(page, target)
+    assert sum(p.extract_text().count("live probe") for p in PdfReader(target).pages) == 1
+    target.unlink()
     page.keyboard.press("Control+s")
     for _ in range(60):
         if nbformat.read(notebook, as_version=4).cells[-2].outputs:
@@ -246,10 +251,9 @@ def verify_notebooks(base, token, root, chart, browser_context):
         page.wait_for_timeout(100)
     run_cell(page)
     wait_for_file(page, notebook.with_suffix(".pdf"))
-    assert "live probe" in "\n".join(p.extract_text() for p in PdfReader(
-        notebook.with_suffix(".pdf")).pages)
+    assert sum(p.extract_text().count("live probe") for p in PdfReader(target).pages) == 2
     page.close()
-    print("JupyterLab refused unsaved outputs and exported them after a frontend save.", flush=True)
+    print("JupyterLab exported only the saved outputs before and after a frontend save.", flush=True)
 
 
 def verify_rename(base, token, root, browser_context):

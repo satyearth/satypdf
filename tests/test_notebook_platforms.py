@@ -58,24 +58,67 @@ def test_verified_kernel_cell_keeps_existing_snapshot(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("data", "count", "history", "cell_id", "message"),
+    ("history", "cell_id", "running_source"),
     [
-        ("print('data saved')", 1, ["print('data saved')"] * 2, "export-cell", "execution 2"),
-        ("print('data saved')", 1, ["print('new code')"], "export-cell", "execution 1"),
-        ("print('data saved')", 1, [], "different-notebook", "export cell does not match"),
+        (["print('data saved')"] * 2, "export-cell", EXPORT),
+        (["print('new code')"], "export-cell", EXPORT),
+        ([], "new-frontend-id", EXPORT),
+        ([], None, EXPORT),
+        ([], "export-cell", EXPORT.replace("export()", 'export("docs")')),
     ],
 )
-def test_stale_or_shared_kernel_evidence_stops_export(
-    tmp_path, monkeypatch, data, count, history, cell_id, message,
-):
+def test_reliable_kernel_path_exports_saved_state(tmp_path, monkeypatch, history, cell_id,
+                                                  running_source):
     source = tmp_path / "linked.ipynb"
-    saved(source, code=data, count=count)
-    install_kernel(monkeypatch, cell_id=cell_id, history=history)
+    saved(source)
+    original = source.read_bytes()
+    install_kernel(monkeypatch, cell_id=cell_id, source=running_source, history=history)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("JPY_SESSION_NAME", str(source))
-    with pytest.raises(satypdf.NotebookUnsavedError, match=message):
+    with pytest.warns(RuntimeWarning, match="save the active notebook with its outputs"):
+        assert satypdf.export() == source.with_suffix(".pdf")
+    assert source.read_bytes() == original
+
+
+def test_shared_kernel_conflicting_saved_cell_is_ambiguous(tmp_path, monkeypatch):
+    source = tmp_path / "linked.ipynb"
+    saved(source)
+    saved(tmp_path / "other.ipynb", cell_id="other-export")
+    install_kernel(monkeypatch, cell_id="other-export")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("JPY_SESSION_NAME", str(source))
+    with pytest.raises(satypdf.NotebookAmbiguousError, match="active cell is saved in"):
         satypdf.export()
-    assert list(tmp_path.iterdir()) == [source]
+    assert not list(tmp_path.glob("*.pdf"))
+
+
+def test_invalid_launch_notebook_does_not_fall_back_to_neighbor(tmp_path, monkeypatch):
+    linked = tmp_path / "linked.ipynb"
+    linked.write_text("{}", encoding="utf-8")
+    saved(tmp_path / "other.ipynb")
+    install_kernel(monkeypatch)
+    with pytest.raises(satypdf.NotebookReadError, match="linked.ipynb"):
+        detection.discover_notebook(cwd=tmp_path, environ={"JPY_SESSION_NAME": str(linked)})
+
+
+def test_missing_launch_path_never_selects_an_unrelated_file(tmp_path, monkeypatch):
+    saved(tmp_path / "unrelated.ipynb", cell_id="unrelated")
+    install_kernel(monkeypatch)
+    with pytest.raises(satypdf.NotebookNotFoundError, match="original notebook path is missing"):
+        detection.discover_notebook(
+            cwd=tmp_path, environ={"JPY_SESSION_NAME": str(tmp_path / "missing.ipynb")},
+        )
+
+
+def test_missing_request_metadata_does_not_hide_the_saved_session_path(tmp_path, monkeypatch):
+    source = tmp_path / "notebook.ipynb"
+    saved(source)
+    shell = install_kernel(monkeypatch)
+    shell.kernel.request["metadata"] = None
+    with pytest.warns(RuntimeWarning, match="Using the saved notebook"):
+        assert detection.detect_notebook_path(
+            cwd=tmp_path, environ={"JPY_SESSION_NAME": str(source)},
+        ) == source
 
 
 def test_rename_recovers_only_a_single_matching_local_file(tmp_path, monkeypatch):
@@ -88,7 +131,12 @@ def test_rename_recovers_only_a_single_matching_local_file(tmp_path, monkeypatch
             cwd=tmp_path, environ={"JPY_SESSION_NAME": str(original)}
         ) == renamed
     saved(tmp_path / "another.ipynb", cell_id="some-other-cell")
-    with pytest.raises(satypdf.NotebookNotFoundError, match="possibly because it was renamed"):
+    with pytest.warns(RuntimeWarning, match="matching saved cell after a rename"):
+        assert detection.detect_notebook_path(
+            cwd=tmp_path, environ={"JPY_SESSION_NAME": str(original)}
+        ) == renamed
+    saved(tmp_path / "duplicate.ipynb")
+    with pytest.raises(satypdf.NotebookAmbiguousError, match="multiple files"):
         detection.detect_notebook_path(cwd=tmp_path, environ={"JPY_SESSION_NAME": str(original)})
 
 
@@ -134,18 +182,34 @@ def test_saved_edit_keeps_the_recorded_output(tmp_path, monkeypatch, frontend):
     assert result.snapshot.cells[0].source.endswith("# edited after running")
 
 
-def test_waits_for_an_in_flight_save(tmp_path, monkeypatch):
+def test_uses_one_snapshot_even_if_disk_changes_during_export(tmp_path, monkeypatch):
     path = tmp_path / "notebook.ipynb"
     saved(path, count=None)
     install_kernel(monkeypatch, history=["print('data saved')"])
-    actual_sleep = detection.time.sleep
+    read_saved_notebook = detection.read_saved_notebook
 
-    def finish_save(delay):
+    def finish_save(path):
+        result = read_saved_notebook(path)
         saved(path, count=1)
-        actual_sleep(delay)
+        return result
 
-    monkeypatch.setattr(detection.time, "sleep", finish_save)
+    monkeypatch.setattr(detection, "read_saved_notebook", finish_save)
     with pytest.warns(RuntimeWarning):
+        result = detection.discover_notebook(
+            cwd=tmp_path, environ={"JPY_SESSION_NAME": str(path)},
+        )
+    assert result.snapshot.cells[0].execution_count is None
+    assert nbformat.read(path, as_version=4).cells[0].execution_count == 1
+
+
+def test_retries_an_unreadable_snapshot_when_the_editor_finishes_writing(
+    tmp_path, monkeypatch,
+):
+    path = tmp_path / "notebook.ipynb"
+    path.write_bytes(b"")
+    install_kernel(monkeypatch)
+    monkeypatch.setattr(detection.time, "sleep", lambda _: saved(path))
+    with pytest.warns(RuntimeWarning, match="Using the saved notebook"):
         result = detection.discover_notebook(
             cwd=tmp_path, environ={"JPY_SESSION_NAME": str(path)},
         )

@@ -18,7 +18,7 @@ class NotebookReadError(SatyPDFError):
 
 
 class NotebookUnsavedError(NotebookReadError):
-    """Kernel evidence differs from the saved notebook."""
+    """Legacy freshness error retained for callers that import it."""
 
 
 class UnsupportedFormatError(SatyPDFError):

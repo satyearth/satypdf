@@ -15,11 +15,10 @@ from satypdf.errors import (
     NotebookAmbiguousError,
     NotebookNotFoundError,
     NotebookReadError,
-    NotebookUnsavedError,
     UnsupportedFormatError,
 )
 from satypdf.extraction import read_saved_notebook
-from satypdf.notebook_context import KernelContext, kernel_context, verify_snapshot
+from satypdf.notebook_context import KernelContext, kernel_context
 
 NOTEBOOK_PATH_ENV = "SATYPDF_NOTEBOOK_PATH"
 
@@ -101,9 +100,11 @@ def _from_kernel(
             f"and set {NOTEBOOK_PATH_ENV} to it. Live editor content is unavailable."
         )
 
-    selected = context.editor_path
-    renamed = False
-    if selected is None:
+    if context.editor_path is not None:
+        canonical = _validated_path(context.editor_path, base)
+        snapshot = _read_active_snapshot(canonical)
+        reason = "the editor's active notebook path"
+    else:
         hint = context.launch_hint
         if not isinstance(hint, str) or not Path(hint).is_absolute():
             raise NotebookNotFoundError(
@@ -122,57 +123,99 @@ def _from_kernel(
                 "to the intended saved notebook."
             )
         validate_local_path(selected)
-        if not selected.exists() and context.cell_id and context.executing_code is not None:
-            siblings = _nearby_notebooks(selected.parent)
-            if len(siblings) != 1 or siblings[0].is_symlink():
-                raise NotebookNotFoundError(
-                    "The original notebook path is missing, possibly because it was renamed. "
-                    f"Save and restart its kernel, or set {NOTEBOOK_PATH_ENV}."
-                )
-            selected = siblings[0]
-            renamed = True
+        if not selected.exists():
+            canonical, snapshot = _renamed_notebook(selected, base, context.cell_id)
+            reason = "a matching saved cell after a rename"
+        else:
+            canonical = _validated_path(selected, base)
+            snapshot = _read_active_snapshot(canonical)
+            _check_for_conflicting_identity(canonical, snapshot, context.cell_id)
+            reason = "the kernel's path hint"
 
-    if context.executing_code is not None and context.cell_id is None and not context.editor_path:
-        raise NotebookNotFoundError(
-            "The kernel provided a launch path without current notebook identity. "
-            f"Save the notebook and set {NOTEBOOK_PATH_ENV} to the intended file."
-        )
-
-    canonical = _validated_path(selected, base)
-    snapshot = _verified_snapshot(canonical, context)
-    reason = "a matching saved cell after a rename" if renamed else "the kernel's path hint"
     warnings.warn(
         f"Using the saved notebook at {canonical} from {reason}. "
-        "Unsaved editor changes and outputs cannot be checked completely. "
-        "Save the active notebook with its outputs before exporting.",
+        "Unsaved editor changes and outputs are excluded. "
+        "To include newer work, save the active notebook with its outputs "
+        "and export to a new filename.",
         RuntimeWarning,
         stacklevel=4,
     )
     return NotebookSource(canonical, snapshot)
 
 
-def _verified_snapshot(path: Path, context: KernelContext) -> NotebookNode:
-    # The frontend can finish writing an already-requested save during execution.
-    # Re-read only after an observed change and never substitute a different path.
-    def file_stamp() -> tuple[int, int, int] | None:
+def _read_active_snapshot(path: Path) -> NotebookNode:
+    """Retry an unreadable snapshot only if the same file is being saved."""
+    def stamp() -> tuple[int, int, int] | None:
         try:
             stat = path.stat()
         except OSError:
             return None
         return stat.st_ino, stat.st_mtime_ns, stat.st_size
 
-    deadline = time.monotonic() + 0.3
-    while True:
-        stamp = file_stamp()
+    before = stamp()
+    try:
+        return read_saved_notebook(path)[1]
+    except NotebookReadError:
+        for _ in range(8):
+            time.sleep(0.025)
+            if stamp() != before:
+                return read_saved_notebook(path)[1]
+        raise
+
+
+def _renamed_notebook(
+    original: Path, base: Path, cell_id: str | None,
+) -> tuple[Path, NotebookNode]:
+    match = None
+    if cell_id is not None:
+        for sibling in _nearby_notebooks(original.parent):
+            if sibling.is_symlink():
+                continue
+            candidate = _validated_path(sibling, base)
+            try:
+                _, snapshot = read_saved_notebook(candidate)
+            except NotebookReadError:
+                continue
+            if _has_cell_id(snapshot, cell_id):
+                if match is not None:
+                    raise NotebookAmbiguousError(
+                        f"The notebook at {original} is missing and multiple files "
+                        "contain its active cell. Restart the intended notebook's "
+                        f"kernel, or set {NOTEBOOK_PATH_ENV}."
+                    )
+                match = candidate, snapshot
+    if match is not None:
+        return match
+    raise NotebookNotFoundError(
+        f"The original notebook path is missing: {original}. "
+        f"Save and restart the notebook's kernel, or set {NOTEBOOK_PATH_ENV}."
+    )
+
+
+def _check_for_conflicting_identity(
+    selected: Path, snapshot: NotebookNode, cell_id: str | None,
+) -> None:
+    # A new or legacy frontend cell can be absent from an otherwise valid file.
+    # That matters for identity only if a different saved notebook owns the ID.
+    if cell_id is None or _has_cell_id(snapshot, cell_id):
+        return
+    for sibling in _nearby_notebooks(selected.parent):
+        if sibling == selected or sibling.is_symlink():
+            continue
         try:
-            _, snapshot = read_saved_notebook(path)
-            verify_snapshot(snapshot, context)
-            return snapshot
-        except (NotebookReadError, NotebookUnsavedError):
-            while time.monotonic() < deadline and file_stamp() == stamp:
-                time.sleep(0.02)
-            if time.monotonic() >= deadline:
-                raise
+            _, other = read_saved_notebook(sibling)
+        except NotebookReadError:
+            continue
+        if _has_cell_id(other, cell_id):
+            raise NotebookAmbiguousError(
+                f"The kernel points to {selected}, but the active cell is saved in "
+                f"{sibling}. Open the intended notebook with a dedicated kernel, "
+                f"or set {NOTEBOOK_PATH_ENV}."
+            )
+
+
+def _has_cell_id(snapshot: NotebookNode, cell_id: str) -> bool:
+    return any(cell.cell_type == "code" and cell.get("id") == cell_id for cell in snapshot.cells)
 
 
 def _nearby_notebooks(base: Path) -> list[Path]:
