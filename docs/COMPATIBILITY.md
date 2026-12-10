@@ -1,27 +1,28 @@
 # Compatibility
 
-SatyPDF exports saved local notebook files. A missing or unidentifiable file
-produces an error. If the current execution conflicts with the saved snapshot,
-save the notebook with its outputs and retry. The exporter cannot detect every
-editor-only change, including unsaved Markdown edits or cleared outputs.
+SatyPDF exports saved local notebook files. In normal local Jupyter and
+VS Code usage, save the notebook with its outputs and call `satypdf.export()`.
+The warning identifies the file used. To include newer work, save again and
+choose a fresh destination. Missing files, invalid snapshots, and conflicting
+notebook paths are errors.
 
 ## Notebook platforms
 
 | Frontend | OS and Python | Automatic detection | Saved export | Live export | PDF and DOCX | Verification |
 | --- | --- | --- | --- | --- | --- | --- |
-| Jupyter Notebook 7.6.5 | Windows, Python 3.12.10 | Local launch path and matching saved cell ID | Verified | Unsupported | Both verified | Real frontend, all six public calls |
-| JupyterLab 4.6.6 | Windows, Python 3.12.10 | Local launch path and matching saved cell ID | Verified | Unsupported | Both verified | Real frontend, all six public calls, stale-output rejection and saved rename |
-| VS Code, Jupyter 2025.9.1 | Windows, Python 3.12.10 | Local cell URI when supplied, with a saved source match | Verified before the candidate | Unsupported | Both previously verified | Reproduced the v0.2.2 saved-edit error in the real editor. Candidate regression passed with simulated metadata. A live candidate rerun did not finish connecting its test kernel. |
+| Jupyter Notebook 7.6.5 | Windows, Python 3.12.10 | Local kernel launch path | Verified | Unsupported | Both verified | RC2 exported from a frontend-created notebook with new and edited export cells |
+| JupyterLab 4.6.6 | Windows, Python 3.12.10 | Local kernel launch path | Verified | Unsupported | Both verified | RC2 exported from a frontend-created notebook with new and edited export cells |
+| VS Code, Jupyter 2025.9.1 | Windows, Python 3.12.10 | Active local cell URI | RC2 verified | Unsupported | PDF verified in RC2. Both formats verified previously. | Reproduced the RC1 source mismatch and verified RC2 in the real editor with an installed wheel and a local loopback Jupyter kernel. |
 | Google Colab | Hosted Linux, Python varies | Active document unavailable to the local adapter | Can use an explicitly selected local copy with outputs in a supported environment | Unsupported | Supported by shared renderer | Local adapter tested. Hosted execution requires an authenticated runtime. |
 | Kaggle Notebooks | Hosted Linux, Python varies | Active document unavailable to the local adapter | Can use an explicitly selected local copy with outputs | Unsupported | Supported by shared renderer | Adapter tests only, hosted runtime untested |
 
 In Jupyter, a missing launch path can be resolved within the original directory
-when there is one local saved candidate with a matching cell ID and source.
-Isolated kernels provide the clearest identity. A different cell ID in a shared
-kernel is rejected. Exact notebook copies may retain the same IDs. Check the
-path shown in the diagnostic when reusing or sharing a kernel. An ambiguous
-rename, moved file, or unsupported editor can use the explicit saved-file
-workflow.
+when exactly one saved notebook contains the active cell ID. A known
+conflicting neighboring notebook raises an error. Shared kernels across
+folders and copies with identical IDs can provide indistinguishable metadata.
+Use a dedicated kernel for each notebook and check the path in the warning.
+An ambiguous rename, moved file, or unsupported editor can use the explicit
+saved-file workflow.
 
 For a downloaded copy, place the saved `.ipynb` on the machine that runs SatyPDF
 and set `SATYPDF_NOTEBOOK_PATH` to its path. To export alongside a read-only
@@ -65,6 +66,12 @@ The PDF renderer can use embeddable Windows fonts for CJK text and common
 monochrome emoji. Coverage depends on installed faces. Hindi text was
 verified in Word. PDF shaping for Devanagari and complex emoji sequences
 remains unsupported. Use DOCX for these scripts.
+
+Bundled Botanical faces and Matplotlib's DejaVu fallback are available
+across installed platforms. Windows-specific fallback adds a limited set of
+embeddable installed TrueType fonts. Linux and macOS system fonts are outside
+this lookup, and ReportLab's font shaping needs a separate HarfBuzz and text
+extraction validation pass before complex-script PDF support can be claimed.
 
 POSIX hard-link failures were simulated. The exclusive-copy fallback preserves
 existing files and removes its own incomplete file on handled interruption.

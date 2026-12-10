@@ -241,3 +241,28 @@ manually published to [PyPI](https://pypi.org/project/satypdf/0.2.2/) on
 - Prepared an unpublished `0.2.3rc1` for real-user testing. The final release
   and tag await approval.
 
+### RC2 saved-notebook reliability
+
+- A Windows Jupyter Notebook user reported a running-cell mismatch in RC1.
+  Reproduced it in notebooks created in Jupyter Notebook and JupyterLab.
+  The active and saved cell IDs matched. The running destination differed
+  from the last saved source.
+- Reproduced the exact error in VS Code Jupyter and verified RC2 with the
+  installed wheel and a local loopback Jupyter kernel. VS Code's active cell
+  URI identified the saved file independently of its stored cell ID.
+- RC2 reads the identified disk snapshot and reports freshness as a warning.
+  Both frontends exported from newly added and edited export cells. Covered
+  conflicting identities, unreadable saves, recovery after rename, and
+  source preservation with regressions.
+- Verified reorder, deletion, restart, and repeated exports in newly created
+  Jupyter Notebook and JupyterLab notebooks. All six export variants passed
+  in both frontends with concurrent notebooks. Ruff, 100 tests, and
+  `pip check` passed on Windows Python 3.12.10.
+- Verified numeric inline math, Markdown references, nested image
+  attachments, and zero-based list numbering in generated PDF and DOCX.
+  Inspected the PDF and a read-only copy rendered by Word.
+- Rechecked Windows font fallback and tested explicit PDF failures for
+  unsupported scripts, with the original text preserved in DOCX. Fixed
+  cleanup when interruption occurs at the start of exclusive publication.
+- Prepared `0.2.3rc2` for real-user testing. Publication remains pending.
+

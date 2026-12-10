@@ -34,8 +34,8 @@ project.
   and publish complete documents without overwriting an existing destination.
 - `detection.py`: Resolve an explicit saved path, the active kernel's validated
   local path, or the only notebook in a standalone process's directory.
-- `notebook_context.py`: Interpret current execution metadata and recent
-  IPython history. Reject a saved snapshot that conflicts with kernel evidence.
+- `notebook_context.py`: Read editor and kernel identity clues available in the
+  running process. Cell IDs can corroborate a path or reveal a conflict.
 - `extraction.py`: Validate the saved notebook, retain cells in source order,
   omit standalone export calls and explicitly tagged export cells, and retain
   the original MIME bundles for the remaining saved outputs.
@@ -114,16 +114,18 @@ URL, authentication, deployment, and session details vary; hosted notebook
 environments may not expose that API to the kernel at all. Querying it would
 also add implicit network behavior.
 
-Discovery resolves saved files only. A local VS Code cell URI can supply the
-current path. Jupyter Notebook and JupyterLab send the executing cell ID, which
-is checked against the code in the saved file at the launch path. If the
-Jupyter launch path disappears, only a single neighboring file with the
-matching saved cell may be used. A recent recorded execution missed by the
-saved copy causes an explicit error. A saved edit can keep its previous
-output and execution count when the current kernel's last result identifies
-it. A short, bounded retry checks a save in flight on the same path.
-The checked snapshot is passed directly
-to extraction and its MIME bundles remain intact. [Jupyter cell execution](https://raw.githubusercontent.com/jupyterlab/jupyterlab/main/packages/cells/src/widget.ts)
+Discovery resolves saved files only. A local VS Code cell URI supplies the
+active editor path. Jupyter's kernel launch path usually identifies the
+notebook. A live cell ID saved only in a different neighboring notebook
+signals a conflict. If the launch path disappears, a uniquely matching saved
+cell can identify an in-folder rename. An unknown cell ID alone is compatible
+with a new, unsaved cell in the selected notebook.
+
+The exporter reads one valid snapshot from the selected path. It warns which
+file it read and how to include newer work. Export source, execution history,
+and frontend save timing do not gate export of a valid snapshot. If a
+snapshot is temporarily unreadable, a bounded retry waits for the same path
+to change. [Jupyter cell execution](https://raw.githubusercontent.com/jupyterlab/jupyterlab/main/packages/cells/src/widget.ts)
 [VS Code execution metadata](https://raw.githubusercontent.com/microsoft/vscode-jupyter/main/src/kernels/execution/cellExecution.ts)
 
 The exporter uses metadata in the kernel process. It does not open a server

@@ -42,6 +42,9 @@ at `13.0.0`. Fresh and upgrade candidate environments on Windows Python
 - Where hard links are unavailable, exclusive creation prevents overwrite.
   A recoverable write failure or keyboard interrupt removes the incomplete
   destination. A force-kill or power loss can leave a partial file.
+- RC2 also cleans up when a keyboard interrupt arrives during the initial
+  file-ownership check. Cleanup only unlinks a path that still identifies the
+  exclusively created file.
 - Input checks bound notebook size to 256 MiB and put limits on encoded images,
   raster pixels, SVG source, table grids, and equations. MIME fallback uses
   another stored representation and reports the substitution. An unreadable

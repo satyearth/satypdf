@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.3rc2
+
+- Use the editor or kernel's saved notebook path without checking execution
+  history or matching the running export source. Warn about saved-state
+  limits and reject conflicting notebook identities.
+- Restore inline equations such as dollar-delimited `2 x` and `2 x + 1`.
+  Preserve reference-link destinations, nested attachments and ordered lists
+  that start at zero.
+- Clean up the exclusively created destination when the initial ownership
+  check is interrupted.
+
 ## 0.2.3rc1
 
 - Recognize saved source edits with an already recorded execution, and
