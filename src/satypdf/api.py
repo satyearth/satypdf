@@ -1,6 +1,5 @@
 """Public export API."""
 
-import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -8,6 +7,7 @@ from satypdf.arguments import ExportFormat, parse_export_argument, validate_loca
 from satypdf.detection import discover_notebook
 from satypdf.errors import ExportDestinationError
 from satypdf.extraction import extract_notebook, extract_snapshot
+from satypdf.publication import publish_document
 from satypdf.render.docx import render_docx
 from satypdf.render.pdf import render_pdf
 
@@ -36,12 +36,7 @@ def export(destination: str | None = None, /) -> Path:
         with TemporaryDirectory(prefix=".satypdf-", dir=staging_parent) as directory:
             staged = renderer(notebook, Path(directory) / target.name)
             parent.mkdir(parents=True, exist_ok=True)
-            # Windows rename and POSIX hard-link creation both reject an
-            # existing destination, including one created during rendering.
-            if os.name == "nt":
-                staged.rename(destination_path)
-            else:
-                destination_path.hardlink_to(staged)
+            publish_document(staged, destination_path)
     except FileExistsError as exc:
         raise ExportDestinationError(f"Export destination already exists: {target}") from exc
     except OSError as exc:
