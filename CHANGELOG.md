@@ -6,6 +6,9 @@
   and showcase links.
 - Simplify the notebook guide with install, export, and explicit saved-file
   selection and download steps for Colab. Hosted Colab remains unverified.
+- Verify the manual [PyPI publication](https://pypi.org/project/satypdf/0.2.2/),
+  including the rendered README, artifact hashes, and all six export variants
+  from an isolated installation.
 
 ## 0.2.1
 

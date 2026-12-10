@@ -206,8 +206,8 @@ plus headless Edge visual renders of all DOCX showcases and stress-test pages,
 and repeatable collision-free local execution plus self-export of
 `satypdf.ipynb`. Native Microsoft Word COM automation timed out at 25s, so
 interactive Microsoft Word pagination confirmation for the updated DOCX renders
-remains pending. All three releases (`v0.1.0`, `v0.2.0`, and `v0.2.1`) and
-their tags and local distribution archives remain preserved.
+remains pending. Existing releases, tags, and local distribution archives
+remain preserved.
 
 Real saved-file export was verified on Windows in Jupyter Notebook, JupyterLab
 and VS Code Jupyter. Linux, macOS and hosted Colab and Kaggle remain unverified.
@@ -220,9 +220,9 @@ the bundled and fallback fonts. [Compatibility matrix](COMPATIBILITY.md)
 
 The package foundation, Botanical V2 design, PDF engine, DOCX engine, platform
 compatibility, `v0.1.0` release, post-`v0.1.0` document structure and layout
-optimization, `v0.2.0` and `v0.2.1` GitHub releases, and production PyPI
-publication of `satypdf 0.2.1` (plus post-publication verification and unused
-workflow cleanup) are complete.
+optimization, GitHub releases through `v0.2.2`, and production PyPI
+publication of `satypdf 0.2.1` and `satypdf 0.2.2` are complete. See the
+[progress record](PROGRESS.md) for post-publication verification.
 
 Future verification can extend to Linux, macOS and hosted notebooks. Any
 future live-content work needs a supported frontend mechanism consistent

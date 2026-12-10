@@ -207,7 +207,17 @@ from PyPI in a clean environment.
 
 ## Phase 9 — v0.2.2 documentation release
 
-v0.2.2 packages the finalized README and notebook guide. The release targets
-GitHub with a wheel and source archive. PyPI publication is a separate manual
-step.
+**Status: complete.** The documentation-only release is available on
+[GitHub](https://github.com/satyearth/satypdf/releases/tag/v0.2.2) and was
+manually published to [PyPI](https://pypi.org/project/satypdf/0.2.2/) on
+2026-12-10.
+
+- Verified live PyPI metadata and the rendered README, including all six
+  export examples, the Colab button, and both document previews.
+- Checked the JSON and Simple index records and independently downloaded both
+  distributions from PyPI and GitHub. Their SHA-256 digests match the local
+  release archives and the approved hashes in the GitHub release notes.
+- Installed the published wheel in an isolated Windows Python 3.12.10
+  environment. `pip check` and all six offline export calls passed, including
+  filename collision protection and saved notebook preservation.
 
