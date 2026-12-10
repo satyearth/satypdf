@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.3rc1
+
+- Recognize saved source edits with an already recorded execution, and
+  recheck the same notebook during a concurrent frontend save.
+- Use the frontend's loaded shell when present. Standalone and explicit-path
+  exports no longer need IPython.
+- Support exclusive destination writes on filesystems without hard links.
+- Preserve currency, identifiers, nested inline formatting, and saved
+  terminal updates. Exclude cells dedicated to exporting and displaying the
+  output path. Warn when using an alternate saved representation.
+- Improve searchable PDF text for common emoji and CJK text with Windows
+  fallback fonts. Add bounded notebook, image, SVG, and equation input checks.
+
 ## 0.2.2
 
 - Streamline the README around the six export variants, PDF and DOCX previews,

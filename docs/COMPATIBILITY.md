@@ -11,8 +11,8 @@ editor-only change, including unsaved Markdown edits or cleared outputs.
 | --- | --- | --- | --- | --- | --- | --- |
 | Jupyter Notebook 7.6.5 | Windows, Python 3.12.10 | Local launch path and matching saved cell ID | Verified | Unsupported | Both verified | Real frontend, all six public calls |
 | JupyterLab 4.6.6 | Windows, Python 3.12.10 | Local launch path and matching saved cell ID | Verified | Unsupported | Both verified | Real frontend, all six public calls, stale-output rejection and saved rename |
-| VS Code 1.149.0, Jupyter 2025.9.1 | Windows, Python 3.12.10 | Local cell URI when supplied, with a saved source match | Verified | Unsupported | Both verified | Real editor, local kernel, all six public calls |
-| Google Colab | Hosted Linux, Python varies | Active document unavailable to the local adapter | Can use an explicitly selected local copy with outputs in a supported environment | Unsupported | Supported by shared renderer | Local adapter tested, hosted runtime untested, older published kernel pins excluded |
+| VS Code, Jupyter 2025.9.1 | Windows, Python 3.12.10 | Local cell URI when supplied, with a saved source match | Verified before the candidate | Unsupported | Both previously verified | Reproduced the v0.2.2 saved-edit error in the real editor. Candidate regression passed with simulated metadata. A live candidate rerun did not finish connecting its test kernel. |
+| Google Colab | Hosted Linux, Python varies | Active document unavailable to the local adapter | Can use an explicitly selected local copy with outputs in a supported environment | Unsupported | Supported by shared renderer | Local adapter tested. Hosted execution requires an authenticated runtime. |
 | Kaggle Notebooks | Hosted Linux, Python varies | Active document unavailable to the local adapter | Can use an explicitly selected local copy with outputs | Unsupported | Supported by shared renderer | Adapter tests only, hosted runtime untested |
 
 In Jupyter, a missing launch path can be resolved within the original directory
@@ -27,11 +27,21 @@ For a downloaded copy, place the saved `.ipynb` on the machine that runs SatyPDF
 and set `SATYPDF_NOTEBOOK_PATH` to its path. To export alongside a read-only
 source, pass a destination filename or path in a writable directory.
 
-Phase 5 tested IPython 7.34.0 and IPykernel 6.17.1 locally. The release now
-requires IPython 8.10 or later because the older pin has a published advisory.
-Use the saved-copy workflow in a supported local environment if Colab supplies
-the older pin. [Colab dependency declarations](https://github.com/googlecolab/colabtools/blob/main/setup.py)
-[Security review](SECURITY.md)
+Since 0.2.3rc1, SatyPDF uses an already loaded IPython shell when available.
+Installation does not require updating IPython or its dependencies. Use a
+vendor-supported, patched frontend environment.
+
+- **Colab:** Download a saved `.ipynb` with outputs. Upload it to the Files
+  pane and point `SATYPDF_NOTEBOOK_PATH` to its path in `/content`. Download
+  the result with `google.colab.files.download(str(output))`.
+- **Kaggle:** Attach a saved `.ipynb` as private input and point
+  `SATYPDF_NOTEBOOK_PATH` to that file. Pass a writable destination such as
+  `/kaggle/working/report.pdf`, then download it from the output file pane.
+
+These describe saved-copy workflows. No authenticated hosted execution or
+Google Drive mount was available in candidate verification.
+[Colab files](https://colab.research.google.com/notebooks/io.ipynb)
+[Kaggle notebooks](https://www.kaggle.com/docs/notebooks)
 
 The frontend smoke harness in `tests/platform_frontend_smoke.py` uses an
 isolated loopback Jupyter server and a Playwright browser profile. The review
@@ -46,18 +56,28 @@ with its shared storage redirected to the workspace.
 
 | Operating system | Python | Status |
 | --- | --- | --- |
-| Windows x64 | 3.11.18, 3.12.10, 3.13.18, 3.14.10 | 73 tests passed in each v0.2.1 wheel/workspace environment |
+| Windows x64 | 3.11.18, 3.12.10, 3.13.18, 3.14.10 | 0.2.3rc1 wheel checked in fresh 3.11 and 3.14 environments and after upgrades from 0.2.1 and 0.2.2 on 3.12 and 3.13 |
 | Linux | None tested | No WSL Linux distribution configured on the verification host (`wsl --status` unavailable) |
 | macOS | None tested | No macOS host available |
+| JupyterLite/Pyodide | Unsupported | The required resvg-py and patched Pillow distributions lack compatible WebAssembly wheels on PyPI |
 
-The Windows tests cover clean wheel installs, all six public calls offline,
+The PDF renderer can use embeddable Windows fonts for CJK text and common
+monochrome emoji. Coverage depends on installed faces. Hindi text was
+verified in Word. PDF shaping for Devanagari and complex emoji sequences
+remains unsupported. Use DOCX for these scripts.
+
+POSIX hard-link failures were simulated. The exclusive-copy fallback preserves
+existing files and removes its own incomplete file on handled interruption.
+A force-kill or power loss during the copy can leave an incomplete file.
+
+Earlier Windows tests covered clean wheel installs, all six public calls offline,
 Unicode and space-containing paths, destination collisions, temporary cleanup,
 embedded fonts, and both renderers across Python 3.11.18, 3.12.10, 3.13.18,
 and 3.14.10, along with sequential local validation of `satypdf.ipynb`. PDF
 showcases and OOXML/Edge-rendered DOCX previews match at two pages each (and
-six pages on the stress-test notebook), while interactive Microsoft Word
-pagination verification for the updated DOCX layout remains pending after
-headless Word COM timed out at 25 seconds. Live hosted Google Colab execution
+six pages on the stress-test notebook). For 0.2.3rc1, inspected three
+PDF pages and three pages rendered by Word from a read-only DOCX copy
+of a synthetic reliability fixture. Live hosted Google Colab execution
 also remains unverified in the absence of an authenticated Colab browser session.
 
 The release requires Python 3.11 or later. Both distributions declare
@@ -67,7 +87,7 @@ Python 3.11–3.14 environments — plus a clean isolated production PyPI instal
 checks) — use Pillow 13.x (`Pillow>=13.0.0,<14`).
 [Security review](SECURITY.md)
 
-### Shared environment & Streamlit/Pillow conflicts
+### Shared environments and Pillow
 
 Because SatyPDF requires `Pillow>=13.0.0,<14` (excluding `GHSA-78g4-xqwv-q3g8`),
 installing it directly into shared or Anaconda `base` environments that hold
@@ -76,6 +96,11 @@ older Pillow pins can trigger resolver conflicts. In particular, historical
 (`streamlit 1.68.0` uses `pillow<14,>=9.2.0`). Install SatyPDF in a clean
 virtual environment (`python -m venv .venv`) or a dedicated conda environment
 and leave Anaconda `base` untouched.
+
+`resvg-py` remains required to render previously supported saved SVGs.
+Making it optional would remove SVG export from a normal installation and
+would not solve Pillow's WebAssembly compatibility gap. PyCharm, DataSpell,
+and dedicated conda installs remain unverified for 0.2.3rc1.
 
 ## Live retrieval investigation
 

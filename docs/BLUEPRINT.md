@@ -19,8 +19,8 @@ order, and each code cell's saved outputs follow that cell.
 | `docs/` | Design, compatibility, security and progress records |
 | `dist/` | Locally generated wheel and source distribution, excluded from Git |
 
-The package runs on Python 3.11 or later. IPython supplies local kernel
-context, and nbformat reads and validates saved notebooks. Markdown-it-py
+The package runs on Python 3.11 or later. It reads kernel context from IPython
+when the frontend already loaded it. nbformat validates saved notebooks. Markdown-it-py
 and Pygments provide Markdown parsing and syntax highlighting. Pillow,
 defusedxml and resvg-py validate or prepare images. Matplotlib MathText and
 latex2mathml handle equations. ReportLab writes PDF, and python-docx writes
@@ -119,7 +119,10 @@ current path. Jupyter Notebook and JupyterLab send the executing cell ID, which
 is checked against the code in the saved file at the launch path. If the
 Jupyter launch path disappears, only a single neighboring file with the
 matching saved cell may be used. A recent recorded execution missed by the
-saved copy causes an explicit error. The checked snapshot is passed directly
+saved copy causes an explicit error. A saved edit can keep its previous
+output and execution count when the current kernel's last result identifies
+it. A short, bounded retry checks a save in flight on the same path.
+The checked snapshot is passed directly
 to extraction and its MIME bundles remain intact. [Jupyter cell execution](https://raw.githubusercontent.com/jupyterlab/jupyterlab/main/packages/cells/src/widget.ts)
 [VS Code execution metadata](https://raw.githubusercontent.com/microsoft/vscode-jupyter/main/src/kernels/execution/cellExecution.ts)
 
@@ -158,9 +161,10 @@ different filename once the first output exists.
   `.pdf`, `.docs`, and `.docx`.
 - `.docs` is normalized to `.docx`; unknown or missing extensions fail
   explicitly.
-- A destination is created after the renderer finishes. Exclusive publication
-  uses rename on Windows and a hard link on POSIX. An existing destination is
-  an error. Temporary staging is cleaned after success or failure.
+- Rendering finishes before publication starts. Windows uses a no-replace
+  rename and POSIX prefers a hard link. Filesystems without hard links use
+  exclusive creation and remove an incomplete copy on a handled interruption.
+  A process kill or power loss can leave a partial copy on that fallback.
 
 ## Privacy and security
 

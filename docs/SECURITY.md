@@ -22,6 +22,12 @@ establish the safety of arbitrary notebook inputs or native code bundled by
 transitive dependencies.
 [IPython advisory](https://osv.dev/vulnerability/PYSEC-2023-17)
 
+SatyPDF 0.2.3rc1 removes IPython from its install requirements. It reads
+metadata from an already loaded shell and neither installs an older shell
+nor imports one during standalone export. The Pillow security floor stays
+at `13.0.0`. Fresh and upgrade candidate environments on Windows Python
+3.11–3.14 passed `pip check` and `pip-audit` for their resolved packages.
+
 ## Notebook and output handling
 
 - Export reads a saved local notebook and never executes its cells. HTML is
@@ -33,6 +39,13 @@ transitive dependencies.
   table expansion is bounded before building the presentation grid.
 - Destinations are local, use staged writes, and refuse to replace an existing
   file. The public API can intentionally write to a user-selected local path.
+- Where hard links are unavailable, exclusive creation prevents overwrite.
+  A recoverable write failure or keyboard interrupt removes the incomplete
+  destination. A force-kill or power loss can leave a partial file.
+- Input checks bound notebook size to 256 MiB and put limits on encoded images,
+  raster pixels, SVG source, table grids, and equations. MIME fallback uses
+  another stored representation and reports the substitution. An unreadable
+  image cannot silently become a plain-text chart description.
 - Output reproduces authored content. Original raster payloads can retain
   embedded metadata. Review private notebook content and original assets
   before sharing an exported document.

@@ -221,3 +221,23 @@ manually published to [PyPI](https://pypi.org/project/satypdf/0.2.2/) on
   environment. `pip check` and all six offline export calls passed, including
   filename collision protection and saved notebook preservation.
 
+## Phase 10 — v0.2.3 release candidate
+
+- Reproduced false unsaved errors in Jupyter Notebook and JupyterLab when
+  users saved edited code alongside its last output. Verified the saved-edit
+  fix, genuine unsaved-output rejection, and same-directory rename recovery
+  in real local frontends.
+- Reproduced the same v0.2.2 error in VS Code. Candidate unit coverage
+  passed with VS Code metadata. The live candidate rerun could not finish
+  connecting its isolated kernel.
+- Removed the mandatory IPython dependency and tested the no-hard-link
+  publication fallback with concurrent writers and injected interruptions.
+- Added regressions for currency, identifiers, nested formatting, progress
+  output, MIME alternatives, export-only cells, and searchable PDF glyphs.
+  Inspected PDF renders and a read-only Word copy of the synthetic fixture.
+- Verified isolated Windows wheels on Python 3.11–3.14, including upgrades
+  from 0.2.1 and 0.2.2. See [compatibility](COMPATIBILITY.md) for the
+  remaining platform and font limits.
+- Prepared an unpublished `0.2.3rc1` for real-user testing. The final release
+  and tag await approval.
+
