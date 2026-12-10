@@ -29,13 +29,20 @@ def publish_by_link(staged: Path, destination: Path) -> None:
 def _copy_exclusively(staged: Path, destination: Path) -> None:
     with staged.open("rb") as source:
         target = destination.open("xb")
-        created = os.fstat(target.fileno())
+        created = None
         try:
             with target:
+                try:
+                    created = os.fstat(target.fileno())
+                except KeyboardInterrupt:
+                    # Record ownership before closing, so an interrupted stat can
+                    # still clean up the exclusively created, empty destination.
+                    created = os.fstat(target.fileno())
+                    raise
                 copyfileobj(source, target, length=1024 * 1024)
         except BaseException:
             try:
-                if os.path.samestat(created, destination.lstat()):
+                if created is not None and os.path.samestat(created, destination.lstat()):
                     destination.unlink()
             except FileNotFoundError:
                 pass

@@ -54,3 +54,25 @@ def test_interrupted_fallback_removes_its_incomplete_destination(
         publication.publish_by_link(staged, target)
     assert not target.exists()
     assert staged.read_bytes() == b"complete render"
+
+
+def test_interrupt_after_exclusive_create_cleans_the_empty_destination(
+    tmp_path, monkeypatch, unsupported_links,
+):
+    staged = tmp_path / "staged.pdf"
+    staged.write_bytes(b"complete")
+    target = tmp_path / "report.pdf"
+    fstat = publication.os.fstat
+    interrupted = False
+
+    def interrupt_once(fd):
+        nonlocal interrupted
+        if not interrupted:
+            interrupted = True
+            raise KeyboardInterrupt
+        return fstat(fd)
+
+    monkeypatch.setattr(publication.os, "fstat", interrupt_once)
+    with pytest.raises(KeyboardInterrupt):
+        publication.publish_by_link(staged, target)
+    assert not target.exists()
