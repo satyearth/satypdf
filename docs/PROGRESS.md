@@ -205,3 +205,9 @@ from PyPI in a clean environment.
   multi-runtime clean wheel + `pip-audit` checks across Python 3.11.18–3.14.10,
   and final workspace security/metadata and clean repository state scans.
 
+## Phase 9 — v0.2.2 documentation release
+
+v0.2.2 packages the finalized README and notebook guide. The release targets
+GitHub with a wheel and source archive. PyPI publication is a separate manual
+step.
+

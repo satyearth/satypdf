@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.2.2
+
+- Streamline the README around the six export variants, PDF and DOCX previews,
+  and showcase links.
+- Simplify the notebook guide with install, export, and explicit saved-file
+  selection and download steps for Colab. Hosted Colab remains unverified.
+
+## 0.2.1
 
 - Verify live production PyPI publication of `satypdf 0.2.1`
   (`https://pypi.org/project/satypdf/`, matching GitHub Release `v0.2.1`
@@ -12,8 +19,6 @@
   `streamlit` (`1.40.0`–`1.50.0` `pillow<12,>=7.1.0`) dependency conflict in
   shared/Anaconda `base` environments, recommending isolated environments; trim
   `satypdf.ipynb` to a minimal installation-and-usage guide.
-
-## 0.2.1
 
 - Refine `README.md` for public GitHub (`v0.2.1`) and PyPI distribution:
   use `pip install satypdf` (PyPI availability begins with `v0.2.1`) alongside
