@@ -27,6 +27,14 @@ def test_inline_currency_identifiers_and_math_remain_distinct():
     assert any(span.text == "$200" and span.bold and span.italic for span in spans)
 
 
+def test_numbers_followed_by_variables_remain_inline_math():
+    spans = inline_spans("Cost $100 and $200. Formulas $2 x$ and $2 x + 1$.")
+    assert [span.text for span in spans if span.kind == "notebook_inline_math"] == [
+        "2 x", "2 x + 1",
+    ]
+    assert "$100 and $200" in spans[0].text
+
+
 def test_list_heading_keeps_its_number_depth_and_text():
     blocks = parse_markdown("3. #### Nested **heading**\n4. Next")
     assert [(b.kind, b.content, b.level) for b in blocks] == [

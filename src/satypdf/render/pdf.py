@@ -26,7 +26,7 @@ from reportlab.platypus import (
 )
 
 from satypdf.design.markdown import MarkdownBlock, parse_markdown
-from satypdf.design.markup import markdown_inline
+from satypdf.design.markup import References, markdown_inline
 from satypdf.design.math import MATH_RENDER_DPI, render_math_png
 from satypdf.design.outputs import OutputBlock
 from satypdf.design.presentation import (
@@ -320,7 +320,7 @@ def _markdown_cell(
             flowables.extend(
                 [_image_flowable(
                     attachment_image(cell, str(block.content)),
-                    max_width=CONTENT_WIDTH,
+                    max_width=CONTENT_WIDTH - 14 * block.indent,
                     alt_text=block.alt_text,
                 )]
             )
@@ -345,6 +345,7 @@ def _markdown_block(
             Paragraph(
                 markdown_inline(
                     str(block.content),
+                    references=block.references,
                     math_image=lambda expression: _inline_math_markup(
                         expression, math_directory
                     ),
@@ -364,6 +365,7 @@ def _markdown_block(
             Paragraph(
                 markdown_inline(
                     str(block.content),
+                    references=block.references,
                     math_image=lambda expression: _inline_math_markup(
                         expression, math_directory
                     ),
@@ -378,6 +380,7 @@ def _markdown_block(
                 Paragraph(
                     markdown_inline(
                         str(block.content),
+                        references=block.references,
                         math_image=lambda expression: _inline_math_markup(
                             expression, math_directory
                         ),
@@ -408,9 +411,13 @@ def _markdown_block(
         marker = "◦" if block.indent % 2 else "•"
         return [
             Paragraph(
-                f'<font color="{BOTANICAL.muted}">{index + block.level if block.level else marker}'
-                f'{"." if block.level else ""}</font>&nbsp;&nbsp;'
-                f"{markdown_inline(str(item), math_image=lambda expression: _inline_math_markup(expression, math_directory))}",
+                f'<font color="{BOTANICAL.muted}">'
+                f'{f"{index + block.level}." if block.ordered else marker}</font>&nbsp;&nbsp;'
+                + markdown_inline(
+                    item,
+                    references=block.references,
+                    math_image=lambda expression: _inline_math_markup(expression, math_directory),
+                ),
                 ParagraphStyle(
                     f"BotanicalListItem{block.indent}",
                     parent=styles["body"],
@@ -425,7 +432,10 @@ def _markdown_block(
         bands = list(table_bands(block.content))
         align_bands = table_alignment_bands(block.alignments, len(block.content[0]))
         return [
-            _table(band, styles, math_directory=math_directory, alignments=align_band)
+            _table(
+                band, styles, math_directory=math_directory, alignments=align_band,
+                references=block.references,
+            )
             for band, align_band in zip(bands, align_bands, strict=True)
         ]
     if block.kind in {"code", "literal"}:
@@ -660,6 +670,7 @@ def _table(
     math_directory: Path | None = None,
     header_rows: int = 1,
     alignments: tuple[str | None, ...] | None = None,
+    references: References | None = None,
 ) -> LongTable:
     if not values or not values[0]:
         raise UnsupportedOutputError("Saved table output contains no rows.")
@@ -709,7 +720,7 @@ def _table(
                 cell_style = body_styles["right"] if is_numeric(value) else body_styles["left"]
             rendered_row.append(
                 Paragraph(
-                    markdown_inline(str(value), math_image=inline_math)
+                    markdown_inline(str(value), math_image=inline_math, references=references)
                     if math_directory is not None
                     else escape(str(value)).replace("\n", "<br/>"),
                     cell_style,

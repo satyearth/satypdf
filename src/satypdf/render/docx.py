@@ -13,7 +13,7 @@ from docx.shared import Inches, Pt, RGBColor
 from PIL import Image, UnidentifiedImageError
 
 from satypdf.design.markdown import MarkdownBlock, parse_markdown
-from satypdf.design.markup import inline_spans
+from satypdf.design.markup import References, inline_spans
 from satypdf.design.math import MATH_RENDER_DPI, render_math_png
 from satypdf.design.outputs import OutputBlock
 from satypdf.design.presentation import (
@@ -213,7 +213,10 @@ def _render_markdown(
 ) -> None:
     for block in blocks:
         if block.kind == "attachment":
-            _add_image(document, attachment_image(cell, str(block.content)), alt_text=block.alt_text)
+            _add_image(
+                document, attachment_image(cell, str(block.content)),
+                alt_text=block.alt_text, indent_pt=14 * block.indent,
+            )
         else:
             _render_markdown_block(document, block)
 
@@ -224,7 +227,7 @@ def _render_markdown_block(document: Document, block: MarkdownBlock) -> None:
         paragraph = document.add_paragraph(style=style)
         if block.indent:
             paragraph.paragraph_format.left_indent = Pt(14 * block.indent)
-        _add_markdown_runs(paragraph, str(block.content))
+        _add_markdown_runs(paragraph, str(block.content), references=block.references)
     elif block.kind == "paragraph":
         paragraph = document.add_paragraph()
         if block.indent:
@@ -232,6 +235,7 @@ def _render_markdown_block(document: Document, block: MarkdownBlock) -> None:
         _add_markdown_runs(
             paragraph,
             str(block.content),
+            references=block.references,
             math_width=CONTENT_WIDTH_IN * 72 - 14 * block.indent,
         )
     elif block.kind == "quote":
@@ -247,6 +251,7 @@ def _render_markdown_block(document: Document, block: MarkdownBlock) -> None:
         _add_markdown_runs(
             paragraph,
             str(block.content),
+            references=block.references,
             math_width=CONTENT_WIDTH_IN * 72 - 11 - indent_offset,
         )
         for run in paragraph.runs:
@@ -261,20 +266,24 @@ def _render_markdown_block(document: Document, block: MarkdownBlock) -> None:
             paragraph.paragraph_format.left_indent = Pt(base_indent)
             paragraph.paragraph_format.first_line_indent = Pt(-14)
             paragraph.paragraph_format.space_after = Pt(4)
-            marker = f"{index + block.level}.  " if block.level else bullet
+            marker = f"{index + block.level}.  " if block.ordered else bullet
             _style_run(
                 paragraph.add_run(marker), color=BOTANICAL.muted, family=BOTANICAL.body_font
             )
             _add_markdown_runs(
                 paragraph,
                 str(item),
+                references=block.references,
                 math_width=CONTENT_WIDTH_IN * 72 - base_indent,
             )
     elif block.kind == "table":
         bands = list(table_bands(block.content))
         align_bands = table_alignment_bands(block.alignments, len(block.content[0]))
         for band, align_band in zip(bands, align_bands, strict=True):
-            _add_table(document, band, markdown=True, alignments=align_band)
+            _add_table(
+                document, band, markdown=True, alignments=align_band,
+                references=block.references,
+            )
             _gap(document, 6)
     elif block.kind in {"code", "literal"}:
         _add_code_table(
@@ -300,10 +309,11 @@ def _render_markdown_block(document: Document, block: MarkdownBlock) -> None:
 
 
 def _add_markdown_runs(
-    paragraph: object, text: str, *, math_width: float = CONTENT_WIDTH_IN * 72
+    paragraph: object, text: str, *, math_width: float = CONTENT_WIDTH_IN * 72,
+    references: References | None = None,
 ) -> None:
     renderable_text(text)
-    for span in inline_spans(text):
+    for span in inline_spans(text, references):
         if span.kind == "notebook_inline_math":
             _add_inline_math(paragraph, span.text, max_width=math_width)
             continue
@@ -579,6 +589,7 @@ def _add_table(
     markdown: bool = False,
     header_rows: int = 1,
     alignments: tuple[str | None, ...] | None = None,
+    references: References | None = None,
 ) -> float:
     if not values or not values[0]:
         raise UnsupportedOutputError("Saved table output contains no rows.")
@@ -645,7 +656,8 @@ def _add_table(
                 )
             if markdown:
                 _add_markdown_runs(
-                    paragraph, str(value), math_width=max(24.0, width_pt - horizontal / 10)
+                    paragraph, str(value), references=references,
+                    math_width=max(24.0, width_pt - horizontal / 10),
                 )
             else:
                 paragraph.add_run(renderable_text(str(value)))
@@ -726,12 +738,13 @@ def _add_image(
     image_data: bytes,
     *,
     alt_text: str | None = None,
+    indent_pt: float = 0,
 ) -> float:
     try:
         with Image.open(BytesIO(image_data)) as image:
             ratio = min(
                 1.0,
-                CONTENT_WIDTH_IN / (image.width / 72),
+                (CONTENT_WIDTH_IN * 72 - indent_pt) / image.width,
                 BOTANICAL.figure_height_pt / image.height,
             )
             width = Inches(image.width / 72 * ratio)
@@ -740,6 +753,7 @@ def _add_image(
         raise UnsupportedOutputError(f"Cannot size saved image for DOCX: {exc}") from exc
     paragraph = document.add_paragraph()
     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    paragraph.paragraph_format.left_indent = Pt(indent_pt)
     paragraph.paragraph_format.space_after = Pt(6)
     _minimum_leading(paragraph, max(BOTANICAL.paragraph_leading_pt, height.pt))
     picture = paragraph.add_run().add_picture(

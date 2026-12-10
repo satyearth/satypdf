@@ -106,11 +106,11 @@ def extract_snapshot(resolved_path: Path, notebook: nbformat.NotebookNode) -> Ex
     if not isinstance(title, str) or not title.strip():
         title = next(
             (
-                title_text(str(block.content))
+                title_text(str(block.content), block.references)
                 for cell in cells
                 if cell.cell_type == "markdown"
                 for block in parse_markdown(cell.source)
-                if block.kind == "heading" and block.level == 1
+                if block.kind == "heading" and block.level == 1 and block.indent == 0
             ),
             None,
         )

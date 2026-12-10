@@ -4,6 +4,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from html import escape
+from typing import Any
 
 from markdown_it import MarkdownIt
 from markdown_it.rules_inline import StateInline
@@ -11,7 +12,8 @@ from markdown_it.rules_inline import StateInline
 from satypdf.design.tokens import BOTANICAL
 
 _MATH_END = re.compile(r"\\[^\n]|\$|\n")
-_CURRENCY = re.compile(r"\d[\d,.]*(?:\s+[A-Za-z]|[,.:;!?]$)")
+_CURRENCY_PUNCTUATION = re.compile(r"\d[\d,.]*[,.:;!?]$")
+References = dict[str, Any]
 
 
 def _inline_math(state: StateInline, silent: bool) -> bool:
@@ -30,7 +32,7 @@ def _inline_math(state: StateInline, silent: bool) -> bool:
         if (
             marker[0] != "$" or not formula or formula[-1].isspace()
             or (end + 1 < limit and text[end + 1].isdigit())
-            or _CURRENCY.match(formula)
+            or _CURRENCY_PUNCTUATION.fullmatch(formula)
         ):
             return False
         if not silent:
@@ -53,12 +55,12 @@ class InlineSpan:
     linked: bool = False
 
 
-def inline_spans(source: str) -> list[InlineSpan]:
+def inline_spans(source: str, references: References | None = None) -> list[InlineSpan]:
     """Parse inline content once for both renderers, with passive links."""
     spans: list[InlineSpan] = []
     bold = italic = 0
     target = ""
-    for token in _INLINE.parseInline(source)[0].children:
+    for token in _INLINE.parseInline(source, {"references": references or {}})[0].children:
         kind = token.type
         if kind in {"strong_open", "strong_close"}:
             bold += token.nesting
@@ -84,10 +86,11 @@ def markdown_inline(
     *,
     math_image: Callable[[str], str] | None = None,
     code_size_pt: float = BOTANICAL.inline_code_size_pt,
+    references: References | None = None,
 ) -> str:
     """Convert common inline Markdown to safe ReportLab paragraph markup."""
     chunks: list[str] = []
-    for span in inline_spans(source):
+    for span in inline_spans(source, references):
         value = escape(span.text).replace("\n", "<br/>")
         if span.kind == "code_inline":
             value = (

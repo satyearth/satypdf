@@ -8,6 +8,8 @@ from markdown_it import MarkdownIt
 from markdown_it.rules_block import StateBlock
 from markdown_it.tree import SyntaxTreeNode
 
+from satypdf.design.markup import References
+
 ATTACHMENT = re.compile(r"!\[([^\]]*)\]\(<?attachment:([^)>]+)>?\)")
 INLINE_CODE = re.compile(r"(`+)(.*?)\1")
 
@@ -21,6 +23,8 @@ class MarkdownBlock:
     alt_text: str | None = None
     indent: int = 0
     alignments: tuple[str | None, ...] | None = None
+    ordered: bool = False
+    references: References | None = None
 
 
 def _display_math(state: StateBlock, start: int, end: int, silent: bool) -> bool:
@@ -51,50 +55,62 @@ _MARKDOWN.block.ruler.before(
 
 def parse_markdown(source: str) -> list[MarkdownBlock]:
     lines = source.splitlines()
-    blocks = []
-    for node in SyntaxTreeNode(_MARKDOWN.parse(source)).children:
-        if node.type == "heading":
-            block = MarkdownBlock("heading", node.children[0].content, int(node.tag[1]))
-        elif node.type == "paragraph":
-            content = node.children[0].content
-            blocks.extend(_paragraph_blocks(content))
-            continue
-        elif node.type in {"fence", "code_block"}:
-            language = node.info.split(maxsplit=1)[0] if node.info.strip() else "text"
-            block = MarkdownBlock("code", node.content, language=language)
-        elif node.type == "notebook_math":
-            block = MarkdownBlock("math", node.content)
-        elif node.type == "hr":
-            block = MarkdownBlock("rule", "")
-        elif node.type == "blockquote" and all(
-            child.type == "paragraph" for child in node.children
-        ):
-            block = MarkdownBlock(
-                "quote", "\n\n".join(child.children[0].content for child in node.children)
-            )
-        elif node.type in {"bullet_list", "ordered_list"}:
-            blocks.extend(_list_blocks(node))
-            continue
-        elif node.type == "table":
-            rows = [
-                [cell.children[0].content for cell in row.children]
-                for section in node.children
-                for row in section.children
-            ]
-            header_nodes = node.children[0].children[0].children if node.children else []
-            alignments = tuple(_cell_alignment(cell) for cell in header_nodes)
-            # CommonMark's table extension pads short rows and truncates wide rows.
-            # Render the authored lines verbatim when it drops surplus values.
-            start, end = node.map
-            if any(_pipe_count(line) > len(rows[0]) - 1 for line in lines[start:end]):
-                block = MarkdownBlock("literal", "\n".join(lines[start:end]))
-            else:
-                block = MarkdownBlock("table", rows, alignments=alignments)
+    env: dict = {}
+    nodes = SyntaxTreeNode(_MARKDOWN.parse(source, env)).children
+    blocks = [block for node in nodes for block in _node_blocks(node, lines)]
+    references = env.get("references")
+    return [replace(block, references=references) for block in blocks] if references else blocks
+
+
+def _node_blocks(
+    node: SyntaxTreeNode, lines: list[str], indent: int = 0,
+) -> list[MarkdownBlock]:
+    if node.type == "paragraph":
+        return [
+            replace(block, indent=indent)
+            for block in _paragraph_blocks(node.children[0].content)
+        ]
+    if node.type == "heading":
+        return [MarkdownBlock(
+            "heading", node.children[0].content, int(node.tag[1]), indent=indent,
+        )]
+    if node.type in {"fence", "code_block"}:
+        language = node.info.split(maxsplit=1)[0] if node.info.strip() else "text"
+        return [MarkdownBlock("code", node.content, language=language, indent=indent)]
+    if node.type == "notebook_math":
+        return [MarkdownBlock("math", node.content, indent=indent)]
+    if node.type == "hr":
+        return [MarkdownBlock("rule", "", indent=indent)]
+    if node.type == "blockquote":
+        if all(child.type == "paragraph" for child in node.children):
+            content = "\n\n".join(child.children[0].content for child in node.children)
+            blocks = _paragraph_blocks(content)
         else:
-            start, end = node.map
-            block = MarkdownBlock("literal", "\n".join(lines[start:end]))
-        blocks.append(block)
-    return blocks
+            blocks = [
+                block for child in node.children for block in _node_blocks(child, lines)
+            ]
+        return [
+            replace(block, kind="quote" if block.kind == "paragraph" else block.kind,
+                    indent=block.indent + indent)
+            for block in blocks
+        ]
+    if node.type in {"bullet_list", "ordered_list"}:
+        return _list_blocks(node, lines, indent)
+    if node.type == "table":
+        rows = [
+            [cell.children[0].content for cell in row.children]
+            for section in node.children for row in section.children
+        ]
+        header = node.children[0].children[0].children
+        start, end = node.map
+        # Keep authored lines when the table parser truncates surplus cells.
+        if not any(_pipe_count(line) > len(rows[0]) - 1 for line in lines[start:end]):
+            return [MarkdownBlock(
+                "table", rows, alignments=tuple(_cell_alignment(cell) for cell in header),
+                indent=indent,
+            )]
+    start, end = node.map
+    return [MarkdownBlock("literal", "\n".join(lines[start:end]), indent=indent)]
 
 
 def _cell_alignment(cell: SyntaxTreeNode) -> str | None:
@@ -105,88 +121,50 @@ def _cell_alignment(cell: SyntaxTreeNode) -> str | None:
     return None
 
 
-def _list_blocks(node: SyntaxTreeNode, indent: int = 0) -> list[MarkdownBlock]:
+def _list_blocks(
+    node: SyntaxTreeNode, lines: list[str], indent: int,
+) -> list[MarkdownBlock]:
     ordered = node.type == "ordered_list"
     start = int(node.attrs.get("start", 1)) if ordered else 0
-    if indent == 0 and all(
-        len(item.children) == 1 and item.children[0].type == "paragraph"
-        for item in node.children
-    ):
-        return [
-            MarkdownBlock(
-                "list",
-                [item.children[0].children[0].content for item in node.children],
-                level=start,
-            )
-        ]
-
     blocks: list[MarkdownBlock] = []
     pending: list[str] = []
     pending_start = start
 
-    def flush() -> None:
-        nonlocal pending, pending_start
-        if pending:
-            blocks.append(
-                MarkdownBlock("list", pending, level=pending_start if ordered else 0, indent=indent)
-            )
-            pending = []
+    def add_marker(text: str, number: int) -> None:
+        nonlocal pending_start
+        if not pending:
+            pending_start = number
+        pending.append(text)
 
-    counter = start
-    for item in node.children:
-        first_paragraph = True
-        for child in item.children:
-            if child.type == "paragraph":
-                if first_paragraph:
-                    if not pending:
-                        pending_start = counter
-                    pending.append(child.children[0].content)
-                    first_paragraph = False
-                else:
-                    flush()
-                    blocks.append(
-                        MarkdownBlock("paragraph", child.children[0].content, indent=indent + 1)
-                    )
-            elif child.type in {"bullet_list", "ordered_list"}:
+    def flush() -> None:
+        if pending:
+            blocks.append(MarkdownBlock(
+                "list", pending.copy(), level=pending_start if ordered else 0,
+                indent=indent, ordered=ordered,
+            ))
+            pending.clear()
+
+    for number, item in enumerate(node.children, start=start):
+        for index, child in enumerate(item.children):
+            parts = _node_blocks(child, lines, indent + 1)
+            if index == 0 and child.type == "paragraph":
+                lead = ""
+                if parts and parts[0].kind == "paragraph":
+                    lead = str(parts.pop(0).content)
+                elif parts and parts[0].kind == "attachment":
+                    lead = parts[0].alt_text or ""
+                add_marker(lead, number)
+            elif index == 0 and parts and parts[0].kind in {"heading", "quote"}:
+                bullet = "◦" if indent % 2 else "•"
+                prefix = f"{number}. " if ordered else f"{bullet} "
+                parts[0] = replace(parts[0], content=prefix + str(parts[0].content))
+            elif index == 0:
+                add_marker("", number)
+            if parts:
                 flush()
-                blocks.extend(_list_blocks(child, indent=indent + 1))
-            elif child.type == "heading":
-                flush()
-                marker = (
-                    f"{counter}. " if ordered else "• "
-                ) if first_paragraph else ""
-                blocks.append(MarkdownBlock(
-                    "heading", marker + child.children[0].content, int(child.tag[1]),
-                    indent=indent + 1,
-                ))
-                first_paragraph = False
-            elif child.type == "notebook_math":
-                flush()
-                blocks.append(MarkdownBlock("math", child.content, indent=indent + 1))
-            elif child.type in {"fence", "code_block"}:
-                flush()
-                language = child.info.split(maxsplit=1)[0] if child.info.strip() else "text"
-                blocks.append(MarkdownBlock("code", child.content, language=language, indent=indent + 1))
-            elif child.type == "blockquote":
-                flush()
-                quote_text = "\n\n".join(
-                    descendant.content
-                    for descendant in child.walk()
-                    if descendant.type == "inline" and descendant.content
-                )
-                if quote_text:
-                    blocks.append(MarkdownBlock("quote", quote_text, indent=indent + 1))
-            else:
-                flush()
-                fallback = child.content or "\n".join(
-                    descendant.content
-                    for descendant in child.walk()
-                    if descendant.content
-                )
-                if fallback:
-                    blocks.append(MarkdownBlock("literal", fallback))
-        if ordered:
-            counter += 1
+                blocks.extend(parts)
+        if not item.children:
+            add_marker("", number)
     flush()
     return blocks
 
@@ -196,7 +174,11 @@ def _paragraph_blocks(source: str) -> list[MarkdownBlock]:
     previous = 0
     code_spans = [match.span() for match in INLINE_CODE.finditer(source)]
     for image in ATTACHMENT.finditer(source):
-        if any(start <= image.start() < end for start, end in code_spans):
+        start = image.start()
+        while start and source[start - 1] == "\\":
+            start -= 1
+        escaped = (image.start() - start) % 2
+        if escaped or any(start <= image.start() < end for start, end in code_spans):
             continue
         if before := source[previous:image.start()].strip():
             blocks.append(MarkdownBlock("paragraph", before))
@@ -213,10 +195,10 @@ def _pipe_count(line: str) -> int:
     return len(re.findall(r"(?<!\\)\|", line.strip().removeprefix("|").removesuffix("|")))
 
 
-def title_text(source: str) -> str:
+def title_text(source: str, references: References | None = None) -> str:
     return "".join(
         token.content
-        for token in _MARKDOWN.parseInline(source)[0].children
+        for token in _MARKDOWN.parseInline(source, {"references": references or {}})[0].children
         if token.type in {"text", "code_inline", "image"}
     )
 
@@ -227,7 +209,8 @@ def promote_document_title(blocks: list[MarkdownBlock], title: str) -> bool:
         if (
             block.kind == "heading"
             and block.level == 1
-            and title_text(str(block.content)).casefold() == title.casefold()
+            and block.indent == 0
+            and title_text(str(block.content), block.references).casefold() == title.casefold()
         ):
             blocks[index] = replace(block, kind="title")
             return True
