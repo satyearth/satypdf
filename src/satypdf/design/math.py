@@ -2,16 +2,21 @@
 
 from functools import lru_cache
 from io import BytesIO
+from threading import RLock
 
 from satypdf.design.tokens import BOTANICAL
 from satypdf.design.typography import font_files
 from satypdf.errors import UnsupportedMathError
 
 MATH_RENDER_DPI = 240
+MAX_MATH_CHARS = 4096
+_MATH_LOCK = RLock()
 
 
 def math_expression(expression: str) -> str:
     formula = expression.strip()
+    if len(formula) > MAX_MATH_CHARS:
+        raise UnsupportedMathError("A saved mathematical expression exceeds 4096 characters.")
     for start, end in (("$$", "$$"), ("$", "$"), (r"\(", r"\)"), (r"\[", r"\]")):
         if formula.startswith(start) and formula.endswith(end):
             return formula[len(start):-len(end)].strip()
@@ -31,7 +36,7 @@ def render_math_png(expression: str, size_pt: float = 13.0) -> bytes:
 
     output = BytesIO()
     try:
-        with rc_context(
+        with _MATH_LOCK, rc_context(
             {
                 "figure.facecolor": BOTANICAL.ivory,
                 "savefig.facecolor": BOTANICAL.ivory,

@@ -150,6 +150,19 @@ def _list_blocks(node: SyntaxTreeNode, indent: int = 0) -> list[MarkdownBlock]:
             elif child.type in {"bullet_list", "ordered_list"}:
                 flush()
                 blocks.extend(_list_blocks(child, indent=indent + 1))
+            elif child.type == "heading":
+                flush()
+                marker = (
+                    f"{counter}. " if ordered else "• "
+                ) if first_paragraph else ""
+                blocks.append(MarkdownBlock(
+                    "heading", marker + child.children[0].content, int(child.tag[1]),
+                    indent=indent + 1,
+                ))
+                first_paragraph = False
+            elif child.type == "notebook_math":
+                flush()
+                blocks.append(MarkdownBlock("math", child.content, indent=indent + 1))
             elif child.type in {"fence", "code_block"}:
                 flush()
                 language = child.info.split(maxsplit=1)[0] if child.info.strip() else "text"

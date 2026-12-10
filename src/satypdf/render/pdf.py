@@ -28,13 +28,13 @@ from reportlab.platypus import (
 from satypdf.design.markdown import MarkdownBlock, parse_markdown
 from satypdf.design.markup import markdown_inline
 from satypdf.design.math import MATH_RENDER_DPI, render_math_png
-from satypdf.design.outputs import OutputBlock, classify_output
+from satypdf.design.outputs import OutputBlock
 from satypdf.design.presentation import (
     attachment_image,
     content_location,
     document_markdown,
     is_numeric,
-    resolve_output,
+    prepare_output,
     table_alignment_bands,
     table_bands,
     table_column_alignments,
@@ -263,7 +263,7 @@ def render_pdf(notebook: ExtractedNotebook, destination: str | Path) -> Path:
                         output_label = f"Out&nbsp;[{execution}]"
                         display_label_used = True
                     with content_location(index + 1, output_index):
-                        block = resolve_output(classify_output(output), output)
+                        block = prepare_output(output)
                         rendered = _output_block(
                             block, styles, math_directory, output_label=output_label
                         )
@@ -336,6 +336,11 @@ def _markdown_block(
 ) -> list[Flowable]:
     if block.kind in {"heading", "title"}:
         level = min(max(block.level, 1), 3)
+        style = styles["title" if block.kind == "title" else f"heading{level}"]
+        if block.indent:
+            style = ParagraphStyle(
+                f"BotanicalHeadingIndent{block.indent}", parent=style, leftIndent=14 * block.indent,
+            )
         return [
             Paragraph(
                 markdown_inline(
@@ -344,7 +349,7 @@ def _markdown_block(
                         expression, math_directory
                     ),
                 ),
-                styles["title" if block.kind == "title" else f"heading{level}"],
+                style,
             )
         ]
     if block.kind == "paragraph":

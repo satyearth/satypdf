@@ -5,15 +5,62 @@ import pytest
 from PIL import Image
 
 from satypdf.design.markdown import parse_markdown
+from satypdf.design.markup import inline_spans
 from satypdf.design.math import render_math_png
 from satypdf.design.outputs import classify_output
 from satypdf.design.presentation import (
+    prepare_output,
     resolve_output,
     table_column_alignments,
     table_column_widths,
 )
 from satypdf.design.syntax import code_lines
 from satypdf.errors import UnsupportedMathError, UnsupportedOutputError
+
+
+def test_inline_currency_identifiers_and_math_remain_distinct():
+    spans = inline_spans(r"**Cost is $100 and *$200***. my_variable_name, \$5, $x_i^2$.")
+    assert "".join(span.text for span in spans) == (
+        "Cost is $100 and $200. my_variable_name, $5, x_i^2."
+    )
+    assert [span.text for span in spans if span.kind == "notebook_inline_math"] == ["x_i^2"]
+    assert any(span.text == "$200" and span.bold and span.italic for span in spans)
+
+
+def test_list_heading_keeps_its_number_depth_and_text():
+    blocks = parse_markdown("3. #### Nested **heading**\n4. Next")
+    assert [(b.kind, b.content, b.level) for b in blocks] == [
+        ("heading", "3. Nested **heading**", 4),
+        ("list", ["Next"], 4),
+    ]
+    assert blocks[0].indent == 1
+
+
+def test_terminal_formatting_preserves_each_saved_progress_update():
+    output = {
+        "output_type": "stream",
+        "name": "stderr",
+        "text": "\x1b[?25l\r0%\x1b[2K\r50%\x1b[1A\b100%\x1b[?25h",
+    }
+    assert prepare_output(output).content == "\n0%\n50%\n100%"
+
+
+def test_fallback_uses_saved_image_alternative_and_reports_the_choice():
+    payload = BytesIO()
+    Image.new("RGB", (8, 8), "white").save(payload, format="JPEG")
+    output = {
+        "output_type": "display_data",
+        "data": {
+            "image/png": "bad!",
+            "image/jpeg": base64.b64encode(payload.getvalue()).decode("ascii"),
+            "text/plain": "Figure repr",
+        },
+    }
+    with pytest.warns(RuntimeWarning, match="image/png.*image/jpeg"):
+        assert prepare_output(output).content == payload.getvalue()
+    del output["data"]["image/jpeg"]
+    with pytest.raises(UnsupportedOutputError, match="image/png"):
+        prepare_output(output)
 
 
 def test_botanical_markdown_parser_keeps_supported_block_order() -> None:

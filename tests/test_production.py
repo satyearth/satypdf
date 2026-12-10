@@ -33,6 +33,27 @@ def _pdf_text(path: Path) -> str:
     return "\n".join(page.extract_text() for page in PdfReader(path).pages)
 
 
+def test_pdf_keeps_emoji_and_markdown_text_searchable(tmp_path, monkeypatch):
+    source = tmp_path / "report.ipynb"
+    _saved(source, V4.new_markdown_cell("Budget $100 and $200. my_variable_name 😀. $x_i^2$"))
+    monkeypatch.chdir(tmp_path)
+    document = satypdf.export()
+    assert "Budget $100 and $200. my_variable_name 😀." in _pdf_text(document)
+
+
+def test_windows_font_fallback_keeps_cjk_searchable(tmp_path, monkeypatch):
+    from satypdf.render.pdf_text import _local_fallbacks
+
+    if not all(
+        any(path.is_file() for path in _local_fallbacks(ord(char))) for char in ("中", "か", "한")
+    ):
+        pytest.skip("CJK fallback system faces are unavailable")
+    text = "中文 日本語 かな 한글"
+    _saved(tmp_path / "report.ipynb", V4.new_markdown_cell(text))
+    monkeypatch.chdir(tmp_path)
+    assert text in _pdf_text(satypdf.export())
+
+
 def _png_data() -> bytes:
     target = io.BytesIO()
     Image.new("RGB", (80, 40), "#193E32").save(target, format="PNG")

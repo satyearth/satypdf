@@ -4,6 +4,7 @@ import base64
 import binascii
 import json
 import re
+import warnings
 from collections.abc import Iterator
 from contextlib import contextmanager
 from io import BytesIO
@@ -17,14 +18,18 @@ from satypdf.design.markdown import (
     parse_markdown,
     promote_document_title,
 )
-from satypdf.design.outputs import OutputBlock
+from satypdf.design.outputs import OutputBlock, output_representations
 from satypdf.design.svg import render_svg_png
 from satypdf.errors import UnsupportedMathError, UnsupportedOutputError
 from satypdf.extraction import ExtractedNotebook, NotebookCell
 
-ANSI_FORMATTING = re.compile(r"\x1b(?:\[[0-9;:]*m|\]8;[^\x07\x1b]*(?:\x07|\x1b\\))")
+ANSI_FORMATTING = re.compile(
+    r"\x1b(?:\[[0-9;:]*[mABCDEFGHJKSTf]|\[\?25[hl]|[78]"
+    r"|\]8;[^\x07\x1b]*(?:\x07|\x1b\\))"
+)
 INVALID_TEXT = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 MAX_RASTER_PIXELS = 80_000_000
+MAX_ENCODED_IMAGE_CHARS = 96 * 1024 * 1024
 RASTER_FORMATS = {
     "image/png": "PNG",
     "image/jpeg": "JPEG",
@@ -172,7 +177,39 @@ def stored_text(value: Any) -> str:
     )
 
 
-def resolve_output(block: OutputBlock, output: dict[str, Any]) -> OutputBlock:
+def prepare_output(output: dict[str, Any]) -> OutputBlock:
+    """Try saved alternatives without substituting a chart's plain-text repr."""
+    return _prepare_representations(output_representations(output), output)
+
+
+def _prepare_representations(
+    candidates: Iterator[OutputBlock], output: dict[str, Any],
+) -> OutputBlock:
+    failures: list[tuple[str, UnsupportedOutputError]] = []
+    require_image = False
+    for candidate in candidates:
+        if require_image and candidate.kind != "image":
+            continue
+        try:
+            selected = resolve_output(candidate, output)
+        except UnsupportedOutputError as exc:
+            failures.append((candidate.label, exc))
+            require_image |= candidate.kind == "image"
+        else:
+            if failures:
+                rejected = ", ".join(label for label, _ in failures)
+                warnings.warn(
+                    f"Saved {rejected} could not be rendered. Using saved {selected.label}.",
+                    RuntimeWarning,
+                    stacklevel=3,
+                )
+            return selected
+    if failures:
+        raise failures[0][1]
+    raise UnsupportedOutputError("No usable saved output representation was provided.")
+
+
+def resolve_output(block: OutputBlock, _output: dict[str, Any]) -> OutputBlock:
     """Prepare a supported representation or fail rather than omit content."""
     if block.kind == "image":
         mime = block.label
@@ -205,7 +242,6 @@ def resolve_output(block: OutputBlock, output: dict[str, Any]) -> OutputBlock:
             ) from exc
 
     if block.kind == "html":
-        data = output.get("data", {})
         html = parse_saved_html(stored_text(block.content))
         if isinstance(html, list):
             if len(html) == 1:
@@ -213,9 +249,7 @@ def resolve_output(block: OutputBlock, output: dict[str, Any]) -> OutputBlock:
             return OutputBlock("tables", html, block.label)
         if html:
             return OutputBlock("text", renderable_text(html), block.label)
-        if "text/plain" not in data:
-            raise UnsupportedOutputError("Saved HTML does not contain a renderable representation.")
-        return resolve_output(OutputBlock("text", data["text/plain"], "text/plain"), output)
+        raise UnsupportedOutputError("Saved HTML does not contain a renderable representation.")
     if block.kind == "markdown":
         return OutputBlock("markdown", renderable_text(stored_text(block.content)), block.label)
     if block.kind == "math":
@@ -230,9 +264,8 @@ def resolve_output(block: OutputBlock, output: dict[str, Any]) -> OutputBlock:
         return OutputBlock(
             block.kind,
             renderable_text(
-                ANSI_FORMATTING.sub("", stored_text(block.content)).replace("\r\n", "\n").replace(
-                    "\r", "\n"
-                )
+                ANSI_FORMATTING.sub("", stored_text(block.content))
+                .replace("\r\n", "\n").replace("\r", "\n").replace("\b", "\n")
             ),
             block.label,
         )
@@ -243,16 +276,17 @@ def attachment_image(cell: NotebookCell, name: str) -> bytes:
     bundle = cell.attachments.get(name)
     if bundle is None:
         raise UnsupportedOutputError(f"Markdown image attachment {name!r} is unavailable.")
-    for mime in (
-        "image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp", "image/tiff",
-        "image/svg+xml",
-    ):
-        if mime in bundle:
-            return resolve_output(OutputBlock("image", bundle[mime], mime), {}).content
-    raise UnsupportedOutputError(f"Markdown attachment {name!r} has no supported image.")
+    candidates = (
+        OutputBlock("image", bundle[mime], mime)
+        for mime in (*RASTER_FORMATS, "image/svg+xml")
+        if mime in bundle
+    )
+    return _prepare_representations(candidates, {}).content
 
 
 def decode_image(payload: str, mime: str) -> bytes:
+    if len(payload) > MAX_ENCODED_IMAGE_CHARS:
+        raise UnsupportedOutputError(f"Saved {mime} exceeds the supported encoded byte count.")
     if payload.startswith("data:"):
         header, separator, encoded = payload.partition(",")
         if not separator or ";base64" not in header:
