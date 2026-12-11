@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from satypdf.errors import NotebookNotFoundError
+from satypdf.hosted import hosted_platform
 
 VSCODE_LOCAL_CELL = re.compile(r"[W-Za-fz][0-6]+sZmlsZQ(?:==)?")
 JUPYTER_CELL_ID = re.compile(r"[-_a-zA-Z0-9]{1,64}")
@@ -29,13 +30,9 @@ def kernel_context(shell: object, environ: Mapping[str, str]) -> KernelContext |
     namespace = getattr(shell, "user_ns", None)
     editor_hint = namespace.get("__vsc_ipynb_file__") if isinstance(namespace, Mapping) else None
     session_hint = environ.get("JPY_SESSION_NAME")
-    module = type(shell).__module__
-
-    if module.startswith("google.colab.") or "COLAB_RELEASE_TAG" in environ:
-        platform = "Google Colab"
-    elif "KAGGLE_KERNEL_RUN_TYPE" in environ:
-        platform = "Kaggle"
-    elif editor_hint is not None or (
+    if (platform := hosted_platform(shell, environ)) is not None:
+        return KernelContext(platform, None, None, None)
+    if editor_hint is not None or (
         isinstance(cell_id, str) and cell_id.startswith("vscode-notebook-cell:")
     ):
         platform = "VS Code Jupyter"
@@ -78,13 +75,16 @@ def _executing_cell_id(kernel: object) -> object:
 def _vscode_path(value: str) -> Path:
     # VS Code encodes the original URI scheme in the cell fragment.
     # The encoded value accepted here is the scheme 'file'.
-    uri = urlsplit(value)
+    try:
+        uri = urlsplit(value)
+        name = unquote(uri.path, errors="strict")
+    except ValueError as exc:
+        raise NotebookNotFoundError("VS Code provided an invalid local notebook URI.") from exc
     if uri.netloc or uri.query or not VSCODE_LOCAL_CELL.fullmatch(unquote(uri.fragment)):
         raise NotebookNotFoundError(
             "VS Code did not provide a local saved notebook URI. Save a local copy or set "
             "SATYPDF_NOTEBOOK_PATH to an accessible .ipynb file."
         )
-    name = unquote(uri.path, errors="strict")
     if os.name == "nt" and re.match(r"^/[A-Za-z]:/", name):
         name = name[1:]
     path = Path(name)

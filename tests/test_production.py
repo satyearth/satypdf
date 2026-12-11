@@ -156,8 +156,7 @@ def test_kernel_uses_its_saved_path_or_fails_without_guessing(tmp_path, monkeypa
     _saved(intended)
     shell = SimpleNamespace(kernel=object(), user_ns={"__vsc_ipynb_file__": str(intended)})
     monkeypatch.setattr(detection, "get_ipython", lambda: shell)
-    with pytest.warns(RuntimeWarning, match="kernel's path hint"):
-        assert detection.detect_notebook_path(cwd=tmp_path, environ={}) == intended
+    assert detection.detect_notebook_path(cwd=tmp_path, environ={}) == intended
     shell.user_ns.clear()
     with pytest.raises(NotebookNotFoundError, match="reliable local notebook path"):
         detection.detect_notebook_path(cwd=tmp_path, environ={"JPY_SESSION_NAME": "unrelated.ipynb"})

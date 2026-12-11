@@ -216,6 +216,11 @@ def verify_notebooks(base, token, root, chart, browser_context):
             run_cell(page)
             target = folder / filename
             wait_for_file(page, target)
+            link = page.locator(".jp-Notebook .jp-CodeCell").last.get_by_role("link", name=filename)
+            link.wait_for()
+            assert link.count() == 1
+            response = page.request.get(link.evaluate("(a) => a.href"))
+            assert response.ok and response.body() == target.read_bytes()
             verify_output(target, charts=chart is not None)
             assert not list(folder.glob(".satypdf-*"))
             if index == 0:
@@ -238,7 +243,7 @@ def verify_notebooks(base, token, root, chart, browser_context):
     assert not nbformat.read(notebook, as_version=4).cells[-2].outputs
     export_cell = run_cell(page)
     export_cell.locator(".jp-OutputArea-output").get_by_text(
-        "Unsaved editor changes and outputs are excluded.", exact=False,
+        "Exported", exact=True,
     ).first.wait_for()
     target = notebook.with_suffix(".pdf")
     wait_for_file(page, target)

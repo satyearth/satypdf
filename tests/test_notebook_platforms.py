@@ -49,10 +49,9 @@ def test_verified_kernel_cell_keeps_existing_snapshot(tmp_path, monkeypatch):
     saved(source)
     saved(tmp_path / "other.ipynb", cell_id="unrelated-cell")
     install_kernel(monkeypatch, history=["print('data saved')"])
-    with pytest.warns(RuntimeWarning, match="Unsaved editor changes"):
-        result = detection.discover_notebook(
-            cwd=tmp_path, environ={"JPY_SESSION_NAME": str(source)}
-        )
+    result = detection.discover_notebook(
+        cwd=tmp_path, environ={"JPY_SESSION_NAME": str(source)}
+    )
     assert result.path == source
     assert len(result.snapshot.cells) == 2
 
@@ -75,8 +74,7 @@ def test_reliable_kernel_path_exports_saved_state(tmp_path, monkeypatch, history
     install_kernel(monkeypatch, cell_id=cell_id, source=running_source, history=history)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("JPY_SESSION_NAME", str(source))
-    with pytest.warns(RuntimeWarning, match="save the active notebook with its outputs"):
-        assert satypdf.export() == source.with_suffix(".pdf")
+    assert satypdf.export() == source.with_suffix(".pdf")
     assert source.read_bytes() == original
 
 
@@ -115,10 +113,9 @@ def test_missing_request_metadata_does_not_hide_the_saved_session_path(tmp_path,
     saved(source)
     shell = install_kernel(monkeypatch)
     shell.kernel.request["metadata"] = None
-    with pytest.warns(RuntimeWarning, match="Using the saved notebook"):
-        assert detection.detect_notebook_path(
-            cwd=tmp_path, environ={"JPY_SESSION_NAME": str(source)},
-        ) == source
+    assert detection.detect_notebook_path(
+        cwd=tmp_path, environ={"JPY_SESSION_NAME": str(source)},
+    ) == source
 
 
 def test_rename_recovers_only_a_single_matching_local_file(tmp_path, monkeypatch):
@@ -148,8 +145,7 @@ def test_vscode_current_local_uri_takes_priority_after_rename(tmp_path, monkeypa
         monkeypatch, cell_id=cell_uri,
         __vsc_ipynb_file__=str(tmp_path / "old.ipynb"),
     )
-    with pytest.warns(RuntimeWarning):
-        assert detection.detect_notebook_path(cwd=tmp_path, environ={}) == source
+    assert detection.detect_notebook_path(cwd=tmp_path, environ={}) == source
 
 
 def test_vscode_rejects_nonfile_notebook_uri(tmp_path, monkeypatch):
@@ -177,8 +173,7 @@ def test_saved_edit_keeps_the_recorded_output(tmp_path, monkeypatch, frontend):
     shell.last_execution_result = SimpleNamespace(
         execution_count=1, info=SimpleNamespace(raw_cell=prior, cell_id=previous_id),
     )
-    with pytest.warns(RuntimeWarning):
-        result = detection.discover_notebook(cwd=tmp_path, environ=environment)
+    result = detection.discover_notebook(cwd=tmp_path, environ=environment)
     assert result.snapshot.cells[0].source.endswith("# edited after running")
 
 
@@ -194,10 +189,9 @@ def test_uses_one_snapshot_even_if_disk_changes_during_export(tmp_path, monkeypa
         return result
 
     monkeypatch.setattr(detection, "read_saved_notebook", finish_save)
-    with pytest.warns(RuntimeWarning):
-        result = detection.discover_notebook(
-            cwd=tmp_path, environ={"JPY_SESSION_NAME": str(path)},
-        )
+    result = detection.discover_notebook(
+        cwd=tmp_path, environ={"JPY_SESSION_NAME": str(path)},
+    )
     assert result.snapshot.cells[0].execution_count is None
     assert nbformat.read(path, as_version=4).cells[0].execution_count == 1
 
@@ -209,10 +203,9 @@ def test_retries_an_unreadable_snapshot_when_the_editor_finishes_writing(
     path.write_bytes(b"")
     install_kernel(monkeypatch)
     monkeypatch.setattr(detection.time, "sleep", lambda _: saved(path))
-    with pytest.warns(RuntimeWarning, match="Using the saved notebook"):
-        result = detection.discover_notebook(
-            cwd=tmp_path, environ={"JPY_SESSION_NAME": str(path)},
-        )
+    result = detection.discover_notebook(
+        cwd=tmp_path, environ={"JPY_SESSION_NAME": str(path)},
+    )
     assert result.snapshot.cells[0].execution_count == 1
 
 
@@ -226,7 +219,6 @@ def test_hosted_kernels_use_explicit_saved_copy(tmp_path, monkeypatch, marker, p
     install_kernel(monkeypatch)
     with pytest.raises(satypdf.NotebookNotFoundError, match=platform):
         detection.detect_notebook_path(cwd=tmp_path, environ={marker: "present"})
-    with pytest.warns(RuntimeWarning, match="explicitly selected"):
-        assert detection.detect_notebook_path(
-            cwd=tmp_path, environ={marker: "present", "SATYPDF_NOTEBOOK_PATH": str(source)}
-        ) == source
+    assert detection.detect_notebook_path(
+        cwd=tmp_path, environ={marker: "present", "SATYPDF_NOTEBOOK_PATH": str(source)}
+    ) == source

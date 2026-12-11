@@ -5,6 +5,7 @@ import sys
 import time
 import warnings
 from collections.abc import Mapping
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from satypdf.errors import (
     UnsupportedFormatError,
 )
 from satypdf.extraction import read_saved_notebook
+from satypdf.hosted import hosted_output, select_saved_file
 from satypdf.notebook_context import KernelContext, kernel_context
 
 NOTEBOOK_PATH_ENV = "SATYPDF_NOTEBOOK_PATH"
@@ -27,6 +29,9 @@ NOTEBOOK_PATH_ENV = "SATYPDF_NOTEBOOK_PATH"
 class NotebookSource:
     path: Path
     snapshot: NotebookNode | None = None
+    platform: str | None = None
+    default_output: Path | None = None
+    link_from: Path | None = None
 
 
 def get_ipython() -> object | None:
@@ -50,6 +55,7 @@ def discover_notebook(
     *,
     cwd: str | Path | None = None,
     environ: Mapping[str, str] | None = None,
+    stack: ExitStack | None = None,
 ) -> NotebookSource:
     environment = os.environ if environ is None else environ
     base = Path.cwd() if cwd is None else Path(cwd).expanduser()
@@ -64,17 +70,49 @@ def discover_notebook(
                 f"{NOTEBOOK_PATH_ENV} is set but does not contain a path."
             )
         selected = _validated_path(Path(configured_path).expanduser(), base)
-        if getattr(shell, "kernel", None) is not None:
+        # An explicit selection also works in unsupported or unsaved editors.
+        try:
+            context = kernel_context(shell, environment)
+        except NotebookNotFoundError:
+            context = None
+        active_path = (context.editor_path or context.launch_hint) if context else None
+        if isinstance(active_path, (str, Path)) and Path(active_path).is_absolute() and (
+            Path(active_path) != selected
+        ):
             warnings.warn(
-                f"Using the explicitly selected saved notebook at {selected}. "
-                "Changes and outputs that exist only in an editor are unavailable.",
+                f"Exporting the explicitly selected notebook at {selected}. "
+                f"The active notebook path is {active_path}.",
                 RuntimeWarning,
                 stacklevel=3,
             )
-        return NotebookSource(selected)
+        platform = context.platform if context else None
+        return NotebookSource(
+            selected, platform=platform, default_output=hosted_output(platform),
+        )
 
     if (context := kernel_context(shell, environment)) is not None:
-        return _from_kernel(context, base, environment.get("JPY_SESSION_NAME"))
+        if (output := hosted_output(context.platform)) is not None:
+            if stack is None:
+                raise NotebookNotFoundError(
+                    f"Call satypdf.export() in {context.platform} to choose a saved notebook."
+                )
+            selected = _validated_path(select_saved_file(context.platform, environment, stack), base)
+            return NotebookSource(selected, platform=context.platform, default_output=output)
+        source = _from_kernel(context, base, environment.get("JPY_SESSION_NAME"))
+        previous = getattr(shell, "last_execution_result", None)
+        previous_id = getattr(getattr(previous, "info", None), "cell_id", None)
+        count = getattr(previous, "execution_count", None)
+        if previous_id and isinstance(count, int) and any(
+            cell.get("id") == previous_id and cell.cell_type == "code"
+            and cell.execution_count != count for cell in source.snapshot.cells
+        ):
+            warnings.warn(
+                "The last execution of a notebook cell differs from its saved execution count. "
+                "Exporting the saved copy. Save the notebook to include newer outputs.",
+                RuntimeWarning,
+                stacklevel=3,
+            )
+        return source
 
     candidates = _nearby_notebooks(base)
     if not candidates:
@@ -93,17 +131,10 @@ def discover_notebook(
 def _from_kernel(
     context: KernelContext, base: Path, session_hint: str | None
 ) -> NotebookSource:
-    if context.platform in {"Google Colab", "Kaggle"}:
-        raise NotebookNotFoundError(
-            f"{context.platform} does not provide a verified local path to the active notebook. "
-            "Save or download an .ipynb with outputs, make that file available locally, "
-            f"and set {NOTEBOOK_PATH_ENV} to it. Live editor content is unavailable."
-        )
-
     if context.editor_path is not None:
         canonical = _validated_path(context.editor_path, base)
         snapshot = _read_active_snapshot(canonical)
-        reason = "the editor's active notebook path"
+        link_from = context.editor_path.parent
     else:
         hint = context.launch_hint
         if not isinstance(hint, str) or not Path(hint).is_absolute():
@@ -125,22 +156,19 @@ def _from_kernel(
         validate_local_path(selected)
         if not selected.exists():
             canonical, snapshot = _renamed_notebook(selected, base, context.cell_id)
-            reason = "a matching saved cell after a rename"
+            warnings.warn(
+                f"The original notebook path is missing: {selected}. Using {canonical}, "
+                "identified by a matching saved cell after a rename. Check that this "
+                "is the intended file.",
+                RuntimeWarning,
+                stacklevel=4,
+            )
         else:
             canonical = _validated_path(selected, base)
             snapshot = _read_active_snapshot(canonical)
             _check_for_conflicting_identity(canonical, snapshot, context.cell_id)
-            reason = "the kernel's path hint"
-
-    warnings.warn(
-        f"Using the saved notebook at {canonical} from {reason}. "
-        "Unsaved editor changes and outputs are excluded. "
-        "To include newer work, save the active notebook with its outputs "
-        "and export to a new filename.",
-        RuntimeWarning,
-        stacklevel=4,
-    )
-    return NotebookSource(canonical, snapshot)
+        link_from = selected.parent
+    return NotebookSource(canonical, snapshot, context.platform, link_from=link_from)
 
 
 def _read_active_snapshot(path: Path) -> NotebookNode:
