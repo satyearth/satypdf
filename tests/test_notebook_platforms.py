@@ -222,3 +222,22 @@ def test_hosted_kernels_use_explicit_saved_copy(tmp_path, monkeypatch, marker, p
     assert detection.detect_notebook_path(
         cwd=tmp_path, environ={marker: "present", "SATYPDF_NOTEBOOK_PATH": str(source)}
     ) == source
+
+
+@pytest.mark.parametrize("previous_count,expect_warning", [(1, False), (2, True)])
+def test_saved_execution_warning(tmp_path, monkeypatch, previous_count, expect_warning):
+    import warnings
+
+    path = tmp_path / "selected.ipynb"
+    saved(path, count=1)
+    shell = install_kernel(monkeypatch)
+    shell.last_execution_result = SimpleNamespace(
+        execution_count=previous_count, info=SimpleNamespace(cell_id="saved-data"),
+    )
+    with warnings.catch_warnings(record=True) as messages:
+        warnings.simplefilter("always")
+        result = detection.discover_notebook(cwd=tmp_path, environ={"JPY_SESSION_NAME": str(path)})
+    assert result.path == path
+    assert len(messages) == int(expect_warning)
+    if expect_warning:
+        assert "Save your notebook" in str(messages[0].message)

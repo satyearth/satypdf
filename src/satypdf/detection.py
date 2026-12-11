@@ -107,8 +107,8 @@ def discover_notebook(
             and cell.execution_count != count for cell in source.snapshot.cells
         ):
             warnings.warn(
-                "The last execution of a notebook cell differs from its saved execution count. "
-                "Exporting the saved copy. Save the notebook to include newer outputs.",
+                "A cell was run since its recorded execution in the saved copy. "
+                "Save your notebook to include its latest outputs.",
                 RuntimeWarning,
                 stacklevel=3,
             )

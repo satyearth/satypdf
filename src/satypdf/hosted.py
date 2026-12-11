@@ -58,7 +58,7 @@ def _select_colab_file(stack: ExitStack) -> Path:
     # Use the public single-file picker with a caller-controlled temporary path.
     # Colab does not return the selected file's name through this helper.
     path = directory / "notebook.ipynb"
-    print("Choose the saved .ipynb you downloaded from Colab, with its outputs.")
+    print("Choose your downloaded .ipynb file.")
     try:
         upload(str(path))
     except (OSError, ValueError, RuntimeError) as exc:
