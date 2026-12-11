@@ -28,5 +28,5 @@ __all__ = [
     "export",
 ]
 
-__version__ = "0.2.3rc2"
+__version__ = "0.2.3rc3"
 

@@ -25,7 +25,7 @@ Choose one call per destination. SatyPDF returns the output path and refuses to 
 - `satypdf.export("report.docs")` — Custom DOCX, saved as `report.docx`.
 - `satypdf.export("report.docx")` — Custom DOCX with the standard extension.
 
-Default filenames use the notebook’s name. Custom paths are relative to the working directory unless absolute. Set `SATYPDF_NOTEBOOK_PATH` to select a saved `.ipynb` explicitly.
+Local default filenames use the notebook’s name. Display the returned path to see the filename and absolute location. Jupyter also links to files under the notebook folder. Custom paths are relative to the working directory unless absolute. In Colab, choose your downloaded notebook when prompted. In interactive Kaggle, attach a saved copy and choose its number. Download the result from the runtime’s file pane.
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/satyearth/satypdf/blob/main/satypdf.ipynb)
 

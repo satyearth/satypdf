@@ -2,7 +2,7 @@
 
 SatyPDF exports saved local notebook files. In normal local Jupyter and
 VS Code usage, save the notebook with its outputs and call `satypdf.export()`.
-The warning identifies the file used. To include newer work, save again and
+Display the returned path to see the exported document. Assigning it keeps the cell quiet. To include newer work, save again and
 choose a fresh destination. Missing files, invalid snapshots, and conflicting
 notebook paths are errors.
 
@@ -20,7 +20,7 @@ In Jupyter, a missing launch path can be resolved within the original directory
 when exactly one saved notebook contains the active cell ID. A known
 conflicting neighboring notebook raises an error. Shared kernels across
 folders and copies with identical IDs can provide indistinguishable metadata.
-Use a dedicated kernel for each notebook and check the path in the warning.
+Use a dedicated kernel for each notebook and check the reported path after rename recovery.
 An ambiguous rename, moved file, or unsupported editor can use the explicit
 saved-file workflow.
 
@@ -32,15 +32,10 @@ Since 0.2.3rc1, SatyPDF uses an already loaded IPython shell when available.
 Installation does not require updating IPython or its dependencies. Use a
 vendor-supported, patched frontend environment.
 
-- **Colab:** Download a saved `.ipynb` with outputs. Upload it to the Files
-  pane and point `SATYPDF_NOTEBOOK_PATH` to its path in `/content`. Download
-  the result with `google.colab.files.download(str(output))`.
-- **Kaggle:** Attach a saved `.ipynb` as private input and point
-  `SATYPDF_NOTEBOOK_PATH` to that file. Pass a writable destination such as
-  `/kaggle/working/report.pdf`, then download it from the output file pane.
+- **Colab.** Download the .ipynb with outputs from the File menu. The public single-file picker copies it into a temporary directory in the current runtime. The picker does not expose the original filename. Default outputs are /content/notebook.pdf and /content/notebook.docx. Download from Files.
+- **Kaggle.** Attach the saved .ipynb as private input. In interactive sessions choose its number, even when only one file is listed. Default outputs use the selected stem in /kaggle/working. Batch runs can select the source with SATYPDF_NOTEBOOK_PATH. Download from the Output pane.
 
-These describe saved-copy workflows. No authenticated hosted execution or
-Google Drive mount was available in candidate verification.
+RC3 adapter checks use simulated platform APIs. Hosted runtime verification requires an authenticated session.
 [Colab files](https://colab.research.google.com/notebooks/io.ipynb)
 [Kaggle notebooks](https://www.kaggle.com/docs/notebooks)
 
@@ -69,8 +64,7 @@ remains unsupported. Use DOCX for these scripts.
 
 Bundled Botanical faces and Matplotlib's DejaVu fallback are available
 across installed platforms. Windows-specific fallback adds a limited set of
-embeddable installed TrueType fonts. Linux and macOS system fonts are outside
-this lookup, and ReportLab's font shaping needs a separate HarfBuzz and text
+embeddable installed TrueType fonts. RC3 also tries WenQuanYi Zen Hei on Linux and Arial Unicode on macOS when installed and embeddable. ReportLab's font shaping needs a separate HarfBuzz and text
 extraction validation pass before complex-script PDF support can be claimed.
 
 POSIX hard-link failures were simulated. The exclusive-copy fallback preserves

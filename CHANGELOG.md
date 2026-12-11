@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.3rc3
+
+- Display one notebook export result with its absolute path and a relative link in supported Jupyter views. Report observed freshness and identity differences.
+- Add explicit saved-file selection in Colab and interactive Kaggle with writable default destinations.
+- Reject duplicate JSON keys and inconsistent reads. Report unsupported right-to-left PDF layout and Indic shaping. Try known system faces on Linux and macOS.
+- Add GitHub Actions tests for Python 3.11–3.14.
+
 ## 0.2.3rc2
 
 - Use the editor or kernel's saved notebook path without checking execution

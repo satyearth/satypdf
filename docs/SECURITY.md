@@ -13,9 +13,8 @@ therefore requires Python 3.11 or later and `Pillow>=13.0.0,<14`.
 Python 3.11–3.14 resolved Pillow 13.0.0. The final advisory scans for those
 four Windows environments reported zero known vulnerabilities. The
 workspace development environment was refreshed to the release constraints
-and also passed a fresh audit. The minimum
-IPython version excludes the previously tested Colab pin
-affected by `PYSEC-2023-17`. The development extra also excludes the affected
+and also passed a fresh audit. The historical minimum
+IPython version excluded a Colab pin affected by `PYSEC-2023-17`. The development extra also excludes the affected
 pytest releases identified in the initial scan. Advisory scans cover the
 resolved Python distributions against their published records. They cannot
 establish the safety of arbitrary notebook inputs or native code bundled by
@@ -94,3 +93,7 @@ Logs confirm the store was opened. They do not establish whether entries were
 written or changed. Subsequent verification redirected shared storage into a
 disposable workspace profile. Phase 6 did not inspect, modify, or delete
 application data to resolve that uncertainty.
+
+## RC3 review
+
+The Colab picker writes to a temporary file with a package-chosen name. Kaggle requires explicit selection. Both use only the current runtime. Status links use escaped text and percent-encoded relative paths under the notebook directory. Reads reject duplicate JSON keys and check file length and modification time. These checks depend on the filesystem exposing concurrent changes. Existing documents retain exclusive publication protection.

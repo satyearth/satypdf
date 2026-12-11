@@ -121,8 +121,7 @@ signals a conflict. If the launch path disappears, a uniquely matching saved
 cell can identify an in-folder rename. An unknown cell ID alone is compatible
 with a new, unsaved cell in the selected notebook.
 
-The exporter reads one valid snapshot from the selected path. It warns which
-file it read and how to include newer work. Export source, execution history,
+The exporter reads one valid snapshot from the selected path. It warns when the last identifiable execution count differs from disk. A normal result uses the notebook display hook once. Explicit hosted selection and default output folders live in hosted.py. Feedback formatting lives in feedback.py. Export source, execution history,
 and frontend save timing do not gate export of a valid snapshot. If a
 snapshot is temporarily unreadable, a bounded retry waits for the same path
 to change. [Jupyter cell execution](https://raw.githubusercontent.com/jupyterlab/jupyterlab/main/packages/cells/src/widget.ts)
