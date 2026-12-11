@@ -97,3 +97,5 @@ application data to resolve that uncertainty.
 ## RC3 review
 
 The Colab picker writes to a temporary file with a package-chosen name. Kaggle requires explicit selection. Both use only the current runtime. Status links use escaped text and percent-encoded relative paths under the notebook directory. Reads reject duplicate JSON keys and check file length and modification time. These checks depend on the filesystem exposing concurrent changes. Existing documents retain exclusive publication protection.
+
+The Windows 3.11 test interpreter initially supplied setuptools 79.0.1. Updating that isolated environment to 84.2.1 cleared its advisory findings. Audits of resolved third-party packages then passed for all four wheel environments. A saved notebook can retain the absolute output path shown by the display hook. Clear that cell output before sharing if the directory name is private.

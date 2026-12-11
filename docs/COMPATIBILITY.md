@@ -10,8 +10,8 @@ notebook paths are errors.
 
 | Frontend | OS and Python | Automatic detection | Saved export | Live export | PDF and DOCX | Verification |
 | --- | --- | --- | --- | --- | --- | --- |
-| Jupyter Notebook 7.6.5 | Windows, Python 3.12.10 | Local kernel launch path | Verified | Unsupported | Both verified | RC2 exported from a frontend-created notebook with new and edited export cells |
-| JupyterLab 4.6.6 | Windows, Python 3.12.10 | Local kernel launch path | Verified | Unsupported | Both verified | RC2 exported from a frontend-created notebook with new and edited export cells |
+| Jupyter Notebook 7.6.6 | Windows, Python 3.12.14 | Local kernel launch path | Verified | Unsupported | Both verified | RC3 browser verified all six calls and retrieved the exact output through each link |
+| JupyterLab 4.6.7 | Windows, Python 3.12.14 | Local kernel launch path | Verified | Unsupported | Both verified | RC3 browser verified all six calls and retrieved the exact output through each link |
 | VS Code, Jupyter 2025.9.1 | Windows, Python 3.12.10 | Active local cell URI | RC2 verified | Unsupported | PDF verified in RC2. Both formats verified previously. | Reproduced the RC1 source mismatch and verified RC2 in the real editor with an installed wheel and a local loopback Jupyter kernel. |
 | Google Colab | Hosted Linux, Python varies | Active document unavailable to the local adapter | Can use an explicitly selected local copy with outputs in a supported environment | Unsupported | Supported by shared renderer | Local adapter tested. Hosted execution requires an authenticated runtime. |
 | Kaggle Notebooks | Hosted Linux, Python varies | Active document unavailable to the local adapter | Can use an explicitly selected local copy with outputs | Unsupported | Supported by shared renderer | Adapter tests only, hosted runtime untested |
@@ -52,9 +52,9 @@ with its shared storage redirected to the workspace.
 
 | Operating system | Python | Status |
 | --- | --- | --- |
-| Windows x64 | 3.11.18, 3.12.10, 3.13.18, 3.14.10 | 0.2.3rc1 wheel checked in fresh 3.11 and 3.14 environments and after upgrades from 0.2.1 and 0.2.2 on 3.12 and 3.13 |
-| Linux | None tested | No WSL Linux distribution configured on the verification host (`wsl --status` unavailable) |
-| macOS | None tested | No macOS host available |
+| Windows x64 | 3.11–3.14 | RC3 CI passed. Fresh wheel installs on 3.11.18 and 3.14.10, upgrades from RC2 on 3.13.18 and dedicated conda 3.12.16. All six calls passed offline in each environment. |
+| Linux (Ubuntu runner) | 3.11–3.14 | RC3 CI installation, dependency checks, Ruff and pytest passed |
+| macOS (GitHub runner) | 3.11–3.14 | RC3 CI installation, dependency checks, Ruff and pytest passed |
 | JupyterLite/Pyodide | Unsupported | The required resvg-py and patched Pillow distributions lack compatible WebAssembly wheels on PyPI |
 
 The PDF renderer can use embeddable Windows fonts for CJK text and common
@@ -100,8 +100,9 @@ and leave Anaconda `base` untouched.
 
 `resvg-py` remains required to render previously supported saved SVGs.
 Making it optional would remove SVG export from a normal installation and
-would not solve Pillow's WebAssembly compatibility gap. PyCharm, DataSpell,
-and dedicated conda installs remain unverified for 0.2.3rc1.
+would not solve Pillow's WebAssembly compatibility gap. PyCharm and DataSpell remain unverified.
+
+[RC3 cross-platform CI results](https://github.com/satyearth/satypdf/actions/runs/48726158523)
 
 ## Live retrieval investigation
 

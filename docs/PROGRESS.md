@@ -274,3 +274,5 @@ manually published to [PyPI](https://pypi.org/project/satypdf/0.2.2/) on
 - Colab and Kaggle selection use the current runtime. Adapter tests passed locally. The browser host did not expose an authenticated hosted session. JupyterLite and complex-script PDF shaping remain unsupported.
 - Existing release artifacts are retained. Final publication awaits real-user approval.
 
+- All 12 GitHub Actions combinations passed. Fresh Windows wheel installs and upgrades from RC2 passed offline exports and dependency checks, including dedicated conda. Visually inspected the synthetic PDF page and the corresponding native page image from a read-only Word copy.
+- Built twice from separate tracked-source trees with Hatchling 1.33.0 and SOURCE_DATE_EPOCH=1580601600. Strict Twine validation, archive member comparisons and wheel RECORD verification passed.
