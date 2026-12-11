@@ -198,4 +198,4 @@ the reason for the Python minimum, and the local data boundaries.
 
 ## Verification and limits
 
-The first stable candidate builds on RC3. The extraction and rendering engines retain the validated Botanical layout. Local discovery resolves the saved editor document. Hosted adapters request an explicitly selected saved copy. For platform evidence, see [compatibility](COMPATIBILITY.md). For earlier milestones and release checks, see [progress](PROGRESS.md).
+The `1.0.0` stable release builds on RC3. The extraction and rendering engines retain the validated Botanical layout. Local discovery resolves the saved editor document. Hosted adapters request an explicitly selected saved copy. `satypdf 1.0.0` is published on [PyPI](https://pypi.org/project/satypdf/1.0.0/) and [GitHub Releases](https://github.com/satyearth/satypdf/releases/tag/v1.0.0) with verified SHA-256 artifact parity and clean isolated `pip install satypdf==1.0.0` verification. For platform evidence, see [compatibility](COMPATIBILITY.md). For earlier milestones and release checks, see [progress](PROGRESS.md).
