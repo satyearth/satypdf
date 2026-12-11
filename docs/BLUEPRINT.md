@@ -198,39 +198,4 @@ the reason for the Python minimum, and the local data boundaries.
 
 ## Verification and limits
 
-Windows `0.2.1` release verification covered Python 3.11.18, 3.12.10,
-3.13.18 and 3.14.10. All 73 tests passed in each environment, including clean
-wheel installations, clean production PyPI installation (`satypdf==0.2.1`),
-SHA-256 verification across PyPI and GitHub Release `v0.2.1` artifacts,
-offline six-call API checks, edge-case API checks, Ruff, `pip check`, Twine
-strict checks on the `0.2.1` wheel and source distribution, README Markdown and
-external URL checks, and isolated `pip-audit` scans across all runtime
-environments and `pyproject.toml` dependencies. Visual verification covers the
-regenerated two-page PDF showcases, a six-page complex stress-test PDF, OOXML
-plus headless Edge visual renders of all DOCX showcases and stress-test pages,
-and repeatable collision-free local execution plus self-export of
-`satypdf.ipynb`. Native Microsoft Word COM automation timed out at 25s, so
-interactive Microsoft Word pagination confirmation for the updated DOCX renders
-remains pending. Existing releases, tags, and local distribution archives
-remain preserved.
-
-Real saved-file export was verified on Windows in Jupyter Notebook, JupyterLab
-and VS Code Jupyter. Linux, macOS and hosted Colab and Kaggle remain unverified.
-Live content is unsupported. Save the notebook with its outputs before export.
-Interactive charts need a static MIME representation. MathText and editable
-Word equations each cover a subset of TeX. PDF glyph coverage depends on
-the bundled and fallback fonts. [Compatibility matrix](COMPATIBILITY.md)
-
-## Completed phases and roadmap
-
-The package foundation, Botanical V2 design, PDF engine, DOCX engine, platform
-compatibility, `v0.1.0` release, post-`v0.1.0` document structure and layout
-optimization, GitHub releases through `v0.2.2`, and production PyPI
-publication of `satypdf 0.2.1` and `satypdf 0.2.2` are complete. See the
-[progress record](PROGRESS.md) for post-publication verification.
-
-Future verification can extend to Linux, macOS and hosted notebooks. Any
-future live-content work needs a supported frontend mechanism consistent
-with local processing. The [progress record](PROGRESS.md) details the
-completed checks and publication steps.
-
+The first stable candidate builds on RC3. The extraction and rendering engines retain the validated Botanical layout. Local discovery resolves the saved editor document. Hosted adapters request an explicitly selected saved copy. For platform evidence, see [compatibility](COMPATIBILITY.md). For earlier milestones and release checks, see [progress](PROGRESS.md).

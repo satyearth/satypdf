@@ -1,6 +1,10 @@
 # Release security review
 
-## Dependency findings
+## First stable candidate
+
+Version 1.0.0 retains RC3’s local processing, explicit hosted file selection, bounded reads, static rendering and exclusive publication. The generated files contain the notebook content the user selects. Review saved text and image metadata before sharing a document. Existing releases and candidate distributions are retained under dist/history with SHA-256 checksums.
+
+## Historical dependency findings
 
 SatyPDF uses Pillow to parse saved images. PyPI's advisory records for Pillow
 12.3.0 list 13.0.0 as the fixed release. Pillow 13.0.0 requires Python 3.11

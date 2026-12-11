@@ -1,7 +1,9 @@
-# SatyPDF
+# SatyPDF — One Line. Beautiful Documents.
 
 Export saved Jupyter notebooks to searchable **PDF** and editable **Word (DOCX)** documents.
 
+[![Latest GitHub release](https://img.shields.io/github/v/release/satyearth/satypdf)](https://github.com/satyearth/satypdf/releases/latest)
+[![CI](https://github.com/satyearth/satypdf/actions/workflows/tests.yml/badge.svg)](https://github.com/satyearth/satypdf/actions/workflows/tests.yml)
 [![PyPI](https://img.shields.io/pypi/v/satypdf?color=193E32)](https://pypi.org/project/satypdf/)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-193E32)](https://github.com/satyearth/satypdf/blob/main/pyproject.toml)
 [![MIT License](https://img.shields.io/badge/license-MIT-193E32)](https://github.com/satyearth/satypdf/blob/main/LICENSE)
@@ -25,7 +27,19 @@ Choose one call per destination. SatyPDF returns the output path and refuses to 
 - `satypdf.export("report.docs")` — Custom DOCX, saved as `report.docx`.
 - `satypdf.export("report.docx")` — Custom DOCX with the standard extension.
 
-Local default filenames use the notebook’s name. Display the returned path to see the filename and absolute location. Jupyter also links to files under the notebook folder. Custom paths are relative to the working directory unless absolute. In Colab, choose your downloaded notebook when prompted. In interactive Kaggle, attach a saved copy and choose its number. Download the result from the runtime’s file pane.
+Custom filenames use the kernel’s working directory. An absolute path selects another folder.
+
+### Jupyter Notebook, JupyterLab and VS Code
+
+Save the active notebook first. The default document appears beside it. Display the returned path to see the absolute location and, in supported Jupyter views, a file link.
+
+### Google Colab
+
+Download the notebook with its outputs. Run the export cell and choose that copy in the picker. Download the document from Files. The default name is **notebook.pdf** or **notebook.docx**.
+
+### Kaggle
+
+Attach a saved notebook as private input, run the export cell and choose its number. Download the document from the Output pane.
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/satyearth/satypdf/blob/main/satypdf.ipynb)
 
@@ -48,6 +62,6 @@ Local default filenames use the notebook’s name. Display the returned path to 
 
 ## Compatibility
 
-Requires Python 3.11 or later. Local exports were verified on Windows with Jupyter Notebook, JupyterLab, and VS Code Jupyter. Hosted Colab remains unverified. See the [compatibility matrix](https://github.com/satyearth/satypdf/blob/main/docs/COMPATIBILITY.md) for tested versions and platform limits.
+Requires Python 3.11 or later. Local exports were verified on Windows with Jupyter Notebook, JupyterLab, and VS Code Jupyter. Users also reported successful PDF and DOCX exports on Colab and Kaggle. See the [usage guide](https://github.com/satyearth/satypdf/blob/codex/satypdf-1.0.0/docs/USAGE.md) and [compatibility matrix](https://github.com/satyearth/satypdf/blob/main/docs/COMPATIBILITY.md) for tested versions and platform limits.
 
 [MIT License](https://github.com/satyearth/satypdf/blob/main/LICENSE) · Developed by [Satya](https://github.com/satyearth) · [Releases](https://github.com/satyearth/satypdf/releases)

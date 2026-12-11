@@ -277,3 +277,7 @@ manually published to [PyPI](https://pypi.org/project/satypdf/0.2.2/) on
 
 - All 12 GitHub Actions combinations passed. Fresh Windows wheel installs and upgrades from RC2 passed offline exports and dependency checks, including dedicated conda. Visually inspected the synthetic PDF page and the corresponding native page image from a read-only Word copy.
 - Built twice from separate tracked-source trees with Hatchling 1.33.0 and SOURCE_DATE_EPOCH=1580601600. Strict Twine validation, archive member comparisons and wheel RECORD verification passed.
+
+## First stable candidate
+
+Version 1.0.0 descends from RC3 at fb139f2, including the RC1 and RC2 fixes. The user reported successful PDF and DOCX exports in all five notebook frontends. Independent local frontend, adapter and cross-platform evidence is recorded in COMPATIBILITY.md. The stable candidate shortens the freshness warning and Colab picker prompt and adds the installation and usage guide. Main integration, tagging and publication await approval.

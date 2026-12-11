@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0 — First stable release candidate
+
+- Export saved notebooks to Botanical PDF and DOCX with all six existing calls. Keep the returned path, avoid overwriting documents, and display a single success result in notebook views.
+- Preserve saved edits and reject conflicting notebook identities. Explain execution-count differences briefly. Colab and Kaggle select saved copies explicitly and use writable destinations.
+- Preserve reference links, nested attachments, zero-based lists, currency, identifiers and saved terminal updates. Report unavailable representations and unsupported PDF shaping.
+- Retain interrupted-write cleanup, snapshot checks, the patched Pillow requirement and optional use of the frontend’s existing IPython shell.
+- Real users reported both formats working across all five notebook frontends. See the compatibility guide for independent evidence.
+
 ## 0.2.3rc3
 
 - Display one notebook export result with its absolute path and a relative link in supported Jupyter views. Report observed freshness and identity differences.

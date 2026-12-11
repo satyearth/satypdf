@@ -6,7 +6,11 @@ Display the returned path to see the exported document. Assigning it keeps the c
 choose a fresh destination. Missing files, invalid snapshots, and conflicting
 notebook paths are errors.
 
-## Notebook platforms
+## Real-user testing
+
+The user reported successful PDF and DOCX exports with the validated RC3 candidate in Jupyter Notebook, JupyterLab, VS Code Jupyter, Google Colab and Kaggle. Colab and Kaggle used saved-file selection. The table below records independent checks. The desktop CI matrix exercises the package on three operating systems and does not launch hosted notebook services.
+
+## Independently checked notebook platforms
 
 | Frontend | OS and Python | Automatic detection | Saved export | Live export | PDF and DOCX | Verification |
 | --- | --- | --- | --- | --- | --- | --- |
