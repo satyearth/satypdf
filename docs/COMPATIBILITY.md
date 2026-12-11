@@ -12,7 +12,7 @@ notebook paths are errors.
 | --- | --- | --- | --- | --- | --- | --- |
 | Jupyter Notebook 7.6.6 | Windows, Python 3.12.14 | Local kernel launch path | Verified | Unsupported | Both verified | RC3 browser verified all six calls and retrieved the exact output through each link |
 | JupyterLab 4.6.7 | Windows, Python 3.12.14 | Local kernel launch path | Verified | Unsupported | Both verified | RC3 browser verified all six calls and retrieved the exact output through each link |
-| VS Code, Jupyter 2025.9.1 | Windows, Python 3.12.10 | Active local cell URI | RC2 verified | Unsupported | PDF verified in RC2. Both formats verified previously. | Reproduced the RC1 source mismatch and verified RC2 in the real editor with an installed wheel and a local loopback Jupyter kernel. |
+| VS Code, Jupyter 2025.9.1 | Windows, Python 3.12.14 | Active local cell URI | RC3 verified | Unsupported | PDF and DOCX verified | The installed RC3 wheel exported the active saved notebook with a second notebook beside it. Each cell displayed one success result. Both documents contained the selected source. |
 | Google Colab | Hosted Linux, Python varies | Active document unavailable to the local adapter | Can use an explicitly selected local copy with outputs in a supported environment | Unsupported | Supported by shared renderer | Local adapter tested. Hosted execution requires an authenticated runtime. |
 | Kaggle Notebooks | Hosted Linux, Python varies | Active document unavailable to the local adapter | Can use an explicitly selected local copy with outputs | Unsupported | Supported by shared renderer | Adapter tests only, hosted runtime untested |
 
@@ -102,7 +102,7 @@ and leave Anaconda `base` untouched.
 Making it optional would remove SVG export from a normal installation and
 would not solve Pillow's WebAssembly compatibility gap. PyCharm and DataSpell remain unverified.
 
-[RC3 cross-platform CI results](https://github.com/satyearth/satypdf/actions/runs/48726158523)
+[RC3 cross-platform CI results](https://github.com/satyearth/satypdf/actions/runs/48727425493)
 
 ## Live retrieval investigation
 

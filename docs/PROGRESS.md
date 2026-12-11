@@ -269,7 +269,8 @@ manually published to [PyPI](https://pypi.org/project/satypdf/0.2.2/) on
 ### RC3 production audit
 
 - Continued from RC2 commit `378fb39`. A bare notebook export displays one result. Assigning the returned path keeps the cell quiet. Explicit-source conflicts and observed changes to saved execution counts issue warnings.
-- JupyterLab 4.6.7 and Notebook 7.6.6 on Windows passed all six variants with concurrent kernels. The browser retrieved the exact document bytes from each link. Saved edits, output freshness and rename recovery passed. RC2 remains the latest live VS Code verification.
+- JupyterLab 4.6.7 and Notebook 7.6.6 on Windows passed all six variants with concurrent kernels. The browser retrieved the exact document bytes from each link. Saved edits, output freshness and rename recovery passed.
+- VS Code Jupyter 2025.9.1 exported both formats with the installed RC3 wheel and a local Python 3.12.14 kernel. Each export displayed one rich status. Both documents contained the active notebook's saved content with another notebook in the same directory. The source retained its original empty outputs.
 - The local suite passed 104 tests. A separate synthetic fixture preserved real Pandas Styler and MultiIndex data, NumPy arrays, Rich and tqdm streams, and a static Plotly chart in both formats.
 - Colab and Kaggle selection use the current runtime. Adapter tests passed locally. The browser host did not expose an authenticated hosted session. JupyterLite and complex-script PDF shaping remain unsupported.
 - Existing release artifacts are retained. Final publication awaits real-user approval.
