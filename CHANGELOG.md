@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 — First stable release candidate
+## 1.0.0
 
 - Export saved notebooks to Botanical PDF and DOCX with all six existing calls. Keep the returned path, avoid overwriting documents, and display a single success result in notebook views.
 - Preserve saved edits and reject conflicting notebook identities. Explain execution-count differences briefly. Colab and Kaggle select saved copies explicitly and use writable destinations.
