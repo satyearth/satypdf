@@ -281,3 +281,5 @@ manually published to [PyPI](https://pypi.org/project/satypdf/0.2.2/) on
 ## First stable candidate
 
 Version 1.0.0 descends from RC3 at fb139f2, including the RC1 and RC2 fixes. The user reported successful PDF and DOCX exports in all five notebook frontends. Independent local frontend, adapter and cross-platform evidence is recorded in COMPATIBILITY.md. The stable candidate shortens the freshness warning and Colab picker prompt and adds the installation and usage guide. Main integration, tagging and publication await approval.
+
+Stable validation passed 106 local tests, Ruff, all 12 OS/Python matrix jobs, upgrades from published 0.2.1 and 0.2.2, pip check and the third-party dependency audit. All six wheel calls preserved saved contents offline and refused collisions. Visually reviewed the PDF and a read-only Microsoft Word rendering. Two tracked-source builds matched byte for byte and passed strict Twine and archive checks. [Validation run](https://github.com/satyearth/satypdf/actions/runs/48785124569)
