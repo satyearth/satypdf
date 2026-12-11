@@ -14,6 +14,7 @@ site/
 
 # Virtual environments
 .venv/
+.venv-rc3/
 venv/
 env/
 pyvenv.cfg

@@ -13,16 +13,16 @@ from docx.shared import Inches, Pt, RGBColor
 from PIL import Image, UnidentifiedImageError
 
 from satypdf.design.markdown import MarkdownBlock, parse_markdown
-from satypdf.design.markup import INLINE_MARKUP
+from satypdf.design.markup import References, inline_spans
 from satypdf.design.math import MATH_RENDER_DPI, render_math_png
-from satypdf.design.outputs import OutputBlock, classify_output
+from satypdf.design.outputs import OutputBlock
 from satypdf.design.presentation import (
     attachment_image,
     content_location,
     document_markdown,
     is_numeric,
+    prepare_output,
     renderable_text,
-    resolve_output,
     table_alignment_bands,
     table_bands,
     table_column_alignments,
@@ -113,13 +113,14 @@ def _set_styles(document: Document) -> None:
     title = ("Title", BOTANICAL.title_size_pt, BOTANICAL.title_leading_pt, 0, BOTANICAL.title_after_pt)
     headings = [
         (f"Heading {level}", *metrics)
-        for level, metrics in enumerate(BOTANICAL.headings, 1)
+        for level, metrics in enumerate((*BOTANICAL.headings, *([BOTANICAL.headings[-1]] * 3)), 1)
     ]
     for name, size, leading, before, after in [title, *headings]:
         style = styles[name]
-        family = BOTANICAL.body_font if name == "Heading 3" else BOTANICAL.heading_font
+        compact = name not in {"Title", "Heading 1", "Heading 2"}
+        family = BOTANICAL.body_font if compact else BOTANICAL.heading_font
         _set_font(style, family, size, BOTANICAL.forest)
-        style.font.bold = name == "Heading 3"
+        style.font.bold = compact
         style.font.italic = False
         _minimum_leading(style, leading)
         _remove_style_borders(style)
@@ -212,15 +213,21 @@ def _render_markdown(
 ) -> None:
     for block in blocks:
         if block.kind == "attachment":
-            _add_image(document, attachment_image(cell, str(block.content)), alt_text=block.alt_text)
+            _add_image(
+                document, attachment_image(cell, str(block.content)),
+                alt_text=block.alt_text, indent_pt=14 * block.indent,
+            )
         else:
             _render_markdown_block(document, block)
 
 
 def _render_markdown_block(document: Document, block: MarkdownBlock) -> None:
     if block.kind in {"heading", "title"}:
-        style = "Title" if block.kind == "title" else f"Heading {min(block.level, 3)}"
-        _add_markdown_paragraph(document, str(block.content), style=style)
+        style = "Title" if block.kind == "title" else f"Heading {min(block.level, 6)}"
+        paragraph = document.add_paragraph(style=style)
+        if block.indent:
+            paragraph.paragraph_format.left_indent = Pt(14 * block.indent)
+        _add_markdown_runs(paragraph, str(block.content), references=block.references)
     elif block.kind == "paragraph":
         paragraph = document.add_paragraph()
         if block.indent:
@@ -228,6 +235,7 @@ def _render_markdown_block(document: Document, block: MarkdownBlock) -> None:
         _add_markdown_runs(
             paragraph,
             str(block.content),
+            references=block.references,
             math_width=CONTENT_WIDTH_IN * 72 - 14 * block.indent,
         )
     elif block.kind == "quote":
@@ -243,6 +251,7 @@ def _render_markdown_block(document: Document, block: MarkdownBlock) -> None:
         _add_markdown_runs(
             paragraph,
             str(block.content),
+            references=block.references,
             math_width=CONTENT_WIDTH_IN * 72 - 11 - indent_offset,
         )
         for run in paragraph.runs:
@@ -257,20 +266,24 @@ def _render_markdown_block(document: Document, block: MarkdownBlock) -> None:
             paragraph.paragraph_format.left_indent = Pt(base_indent)
             paragraph.paragraph_format.first_line_indent = Pt(-14)
             paragraph.paragraph_format.space_after = Pt(4)
-            marker = f"{index + block.level}.  " if block.level else bullet
+            marker = f"{index + block.level}.  " if block.ordered else bullet
             _style_run(
                 paragraph.add_run(marker), color=BOTANICAL.muted, family=BOTANICAL.body_font
             )
             _add_markdown_runs(
                 paragraph,
                 str(item),
+                references=block.references,
                 math_width=CONTENT_WIDTH_IN * 72 - base_indent,
             )
     elif block.kind == "table":
         bands = list(table_bands(block.content))
         align_bands = table_alignment_bands(block.alignments, len(block.content[0]))
         for band, align_band in zip(bands, align_bands, strict=True):
-            _add_table(document, band, markdown=True, alignments=align_band)
+            _add_table(
+                document, band, markdown=True, alignments=align_band,
+                references=block.references,
+            )
             _gap(document, 6)
     elif block.kind in {"code", "literal"}:
         _add_code_table(
@@ -295,50 +308,32 @@ def _render_markdown_block(document: Document, block: MarkdownBlock) -> None:
         raise UnsupportedOutputError(f"Cannot render Markdown block {block.kind!r}.")
 
 
-def _add_markdown_paragraph(
-    document: Document,
-    text: str,
-    *,
-    style: str | None = None,
-) -> None:
-    paragraph = document.add_paragraph(style=style)
-    _add_markdown_runs(paragraph, text)
-
-
 def _add_markdown_runs(
-    paragraph: object, text: str, *, math_width: float = CONTENT_WIDTH_IN * 72
+    paragraph: object, text: str, *, math_width: float = CONTENT_WIDTH_IN * 72,
+    references: References | None = None,
 ) -> None:
     renderable_text(text)
-    previous = 0
-    for match in INLINE_MARKUP.finditer(text):
-        if match.start() > previous:
-            paragraph.add_run(text[previous : match.start()])
-        value = match.group()
-        if value.startswith("`"):
-            run = paragraph.add_run(value[1:-1])
+    for span in inline_spans(text, references):
+        if span.kind == "notebook_inline_math":
+            _add_inline_math(paragraph, span.text, max_width=math_width)
+            continue
+        run = paragraph.add_run(span.text)
+        if span.kind == "code_inline":
             _style_run(
                 run,
                 color=BOTANICAL.inline_code_color,
                 family=BOTANICAL.code_font,
                 size=BOTANICAL.inline_code_size_pt,
             )
-        elif value.startswith("**"):
-            run = paragraph.add_run(value[2:-2])
-            run.bold = True
-        elif value.startswith(("*", "_")):
-            run = paragraph.add_run(value[1:-1])
-            run.italic = True
-        elif value.startswith("$"):
-            _add_inline_math(paragraph, value[1:-1], max_width=math_width)
+        elif span.kind == "destination":
+            _style_run(run, color=BOTANICAL.muted, family=BOTANICAL.body_font)
         else:
-            label, _, target = value[1:-1].partition("](")
-            label_run = paragraph.add_run(label)
-            label_run.underline = True
-            target_run = paragraph.add_run(f" ({target})")
-            _style_run(target_run, color=BOTANICAL.muted, family=BOTANICAL.body_font)
-        previous = match.end()
-    if previous < len(text):
-        paragraph.add_run(text[previous:])
+            if span.bold:
+                run.bold = True
+            if span.italic:
+                run.italic = True
+        if span.linked:
+            run.underline = True
 
 
 def _add_code_table(
@@ -442,7 +437,7 @@ def _render_code_cell(
     output_height = 0.0
     for index, output in enumerate(cell.outputs, 1):
         with content_location(number, index):
-            block = resolve_output(classify_output(output), output)
+            block = prepare_output(output)
             is_display = output["output_type"] in {"display_data", "execute_result"}
             if show_label and is_display:
                 _add_cell_label(document, f"Out [{execution}]", before=5)
@@ -594,6 +589,7 @@ def _add_table(
     markdown: bool = False,
     header_rows: int = 1,
     alignments: tuple[str | None, ...] | None = None,
+    references: References | None = None,
 ) -> float:
     if not values or not values[0]:
         raise UnsupportedOutputError("Saved table output contains no rows.")
@@ -660,7 +656,8 @@ def _add_table(
                 )
             if markdown:
                 _add_markdown_runs(
-                    paragraph, str(value), math_width=max(24.0, width_pt - horizontal / 10)
+                    paragraph, str(value), references=references,
+                    math_width=max(24.0, width_pt - horizontal / 10),
                 )
             else:
                 paragraph.add_run(renderable_text(str(value)))
@@ -741,12 +738,13 @@ def _add_image(
     image_data: bytes,
     *,
     alt_text: str | None = None,
+    indent_pt: float = 0,
 ) -> float:
     try:
         with Image.open(BytesIO(image_data)) as image:
             ratio = min(
                 1.0,
-                CONTENT_WIDTH_IN / (image.width / 72),
+                (CONTENT_WIDTH_IN * 72 - indent_pt) / image.width,
                 BOTANICAL.figure_height_pt / image.height,
             )
             width = Inches(image.width / 72 * ratio)
@@ -755,6 +753,7 @@ def _add_image(
         raise UnsupportedOutputError(f"Cannot size saved image for DOCX: {exc}") from exc
     paragraph = document.add_paragraph()
     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    paragraph.paragraph_format.left_indent = Pt(indent_pt)
     paragraph.paragraph_format.space_after = Pt(6)
     _minimum_leading(paragraph, max(BOTANICAL.paragraph_leading_pt, height.pt))
     picture = paragraph.add_run().add_picture(

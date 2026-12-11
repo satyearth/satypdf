@@ -1,37 +1,47 @@
 # Compatibility
 
-SatyPDF exports saved local notebook files. A missing or unidentifiable file
-produces an error. If the current execution conflicts with the saved snapshot,
-save the notebook with its outputs and retry. The exporter cannot detect every
-editor-only change, including unsaved Markdown edits or cleared outputs.
+SatyPDF exports saved local notebook files. In normal local Jupyter and
+VS Code usage, save the notebook with its outputs and call `satypdf.export()`.
+Display the returned path to see the exported document. Assigning it keeps the cell quiet. To include newer work, save again and
+choose a fresh destination. Missing files, invalid snapshots, and conflicting
+notebook paths are errors.
 
-## Notebook platforms
+## Real-user testing
+
+The user reported successful PDF and DOCX exports with the validated RC3 candidate in Jupyter Notebook, JupyterLab, VS Code Jupyter, Google Colab and Kaggle. Colab and Kaggle used saved-file selection. The table below records independent checks. The desktop CI matrix exercises the package on three operating systems and does not launch hosted notebook services.
+
+## Independently checked notebook platforms
 
 | Frontend | OS and Python | Automatic detection | Saved export | Live export | PDF and DOCX | Verification |
 | --- | --- | --- | --- | --- | --- | --- |
-| Jupyter Notebook 7.6.5 | Windows, Python 3.12.10 | Local launch path and matching saved cell ID | Verified | Unsupported | Both verified | Real frontend, all six public calls |
-| JupyterLab 4.6.6 | Windows, Python 3.12.10 | Local launch path and matching saved cell ID | Verified | Unsupported | Both verified | Real frontend, all six public calls, stale-output rejection and saved rename |
-| VS Code 1.149.0, Jupyter 2025.9.1 | Windows, Python 3.12.10 | Local cell URI when supplied, with a saved source match | Verified | Unsupported | Both verified | Real editor, local kernel, all six public calls |
-| Google Colab | Hosted Linux, Python varies | Active document unavailable to the local adapter | Can use an explicitly selected local copy with outputs in a supported environment | Unsupported | Supported by shared renderer | Local adapter tested, hosted runtime untested, older published kernel pins excluded |
+| Jupyter Notebook 7.6.6 | Windows, Python 3.12.14 | Local kernel launch path | Verified | Unsupported | Both verified | RC3 browser verified all six calls and retrieved the exact output through each link |
+| JupyterLab 4.6.7 | Windows, Python 3.12.14 | Local kernel launch path | Verified | Unsupported | Both verified | RC3 browser verified all six calls and retrieved the exact output through each link |
+| VS Code, Jupyter 2025.9.1 | Windows, Python 3.12.14 | Active local cell URI | RC3 verified | Unsupported | PDF and DOCX verified | The installed RC3 wheel exported the active saved notebook with a second notebook beside it. Each cell displayed one success result. Both documents contained the selected source. |
+| Google Colab | Hosted Linux, Python varies | Active document unavailable to the local adapter | Can use an explicitly selected local copy with outputs in a supported environment | Unsupported | Supported by shared renderer | Local adapter tested. Hosted execution requires an authenticated runtime. |
 | Kaggle Notebooks | Hosted Linux, Python varies | Active document unavailable to the local adapter | Can use an explicitly selected local copy with outputs | Unsupported | Supported by shared renderer | Adapter tests only, hosted runtime untested |
 
 In Jupyter, a missing launch path can be resolved within the original directory
-when there is one local saved candidate with a matching cell ID and source.
-Isolated kernels provide the clearest identity. A different cell ID in a shared
-kernel is rejected. Exact notebook copies may retain the same IDs. Check the
-path shown in the diagnostic when reusing or sharing a kernel. An ambiguous
-rename, moved file, or unsupported editor can use the explicit saved-file
-workflow.
+when exactly one saved notebook contains the active cell ID. A known
+conflicting neighboring notebook raises an error. Shared kernels across
+folders and copies with identical IDs can provide indistinguishable metadata.
+Use a dedicated kernel for each notebook and check the reported path after rename recovery.
+An ambiguous rename, moved file, or unsupported editor can use the explicit
+saved-file workflow.
 
 For a downloaded copy, place the saved `.ipynb` on the machine that runs SatyPDF
 and set `SATYPDF_NOTEBOOK_PATH` to its path. To export alongside a read-only
 source, pass a destination filename or path in a writable directory.
 
-Phase 5 tested IPython 7.34.0 and IPykernel 6.17.1 locally. The release now
-requires IPython 8.10 or later because the older pin has a published advisory.
-Use the saved-copy workflow in a supported local environment if Colab supplies
-the older pin. [Colab dependency declarations](https://github.com/googlecolab/colabtools/blob/main/setup.py)
-[Security review](SECURITY.md)
+Since 0.2.3rc1, SatyPDF uses an already loaded IPython shell when available.
+Installation does not require updating IPython or its dependencies. Use a
+vendor-supported, patched frontend environment.
+
+- **Colab.** Download the .ipynb with outputs from the File menu. The public single-file picker copies it into a temporary directory in the current runtime. The picker does not expose the original filename. Default outputs are /content/notebook.pdf and /content/notebook.docx. Download from Files.
+- **Kaggle.** Attach the saved .ipynb as private input. In interactive sessions choose its number, even when only one file is listed. Default outputs use the selected stem in /kaggle/working. Batch runs can select the source with SATYPDF_NOTEBOOK_PATH. Download from the Output pane.
+
+RC3 adapter checks use simulated platform APIs. Hosted runtime verification requires an authenticated session.
+[Colab files](https://colab.research.google.com/notebooks/io.ipynb)
+[Kaggle notebooks](https://www.kaggle.com/docs/notebooks)
 
 The frontend smoke harness in `tests/platform_frontend_smoke.py` uses an
 isolated loopback Jupyter server and a Playwright browser profile. The review
@@ -46,18 +56,33 @@ with its shared storage redirected to the workspace.
 
 | Operating system | Python | Status |
 | --- | --- | --- |
-| Windows x64 | 3.11.18, 3.12.10, 3.13.18, 3.14.10 | 73 tests passed in each v0.2.1 wheel/workspace environment |
-| Linux | None tested | No WSL Linux distribution configured on the verification host (`wsl --status` unavailable) |
-| macOS | None tested | No macOS host available |
+| Windows x64 | 3.11–3.14 | RC3 CI passed. Fresh wheel installs on 3.11.18 and 3.14.10, upgrades from RC2 on 3.13.18 and dedicated conda 3.12.16. All six calls passed offline in each environment. |
+| Linux (Ubuntu runner) | 3.11–3.14 | RC3 CI installation, dependency checks, Ruff and pytest passed |
+| macOS (GitHub runner) | 3.11–3.14 | RC3 CI installation, dependency checks, Ruff and pytest passed |
+| JupyterLite/Pyodide | Unsupported | The required resvg-py and patched Pillow distributions lack compatible WebAssembly wheels on PyPI |
 
-The Windows tests cover clean wheel installs, all six public calls offline,
+The PDF renderer can use embeddable Windows fonts for CJK text and common
+monochrome emoji. Coverage depends on installed faces. Hindi text was
+verified in Word. PDF shaping for Devanagari and complex emoji sequences
+remains unsupported. Use DOCX for these scripts.
+
+Bundled Botanical faces and Matplotlib's DejaVu fallback are available
+across installed platforms. Windows-specific fallback adds a limited set of
+embeddable installed TrueType fonts. RC3 also tries WenQuanYi Zen Hei on Linux and Arial Unicode on macOS when installed and embeddable. ReportLab's font shaping needs a separate HarfBuzz and text
+extraction validation pass before complex-script PDF support can be claimed.
+
+POSIX hard-link failures were simulated. The exclusive-copy fallback preserves
+existing files and removes its own incomplete file on handled interruption.
+A force-kill or power loss during the copy can leave an incomplete file.
+
+Earlier Windows tests covered clean wheel installs, all six public calls offline,
 Unicode and space-containing paths, destination collisions, temporary cleanup,
 embedded fonts, and both renderers across Python 3.11.18, 3.12.10, 3.13.18,
 and 3.14.10, along with sequential local validation of `satypdf.ipynb`. PDF
 showcases and OOXML/Edge-rendered DOCX previews match at two pages each (and
-six pages on the stress-test notebook), while interactive Microsoft Word
-pagination verification for the updated DOCX layout remains pending after
-headless Word COM timed out at 25 seconds. Live hosted Google Colab execution
+six pages on the stress-test notebook). For 0.2.3rc1, inspected three
+PDF pages and three pages rendered by Word from a read-only DOCX copy
+of a synthetic reliability fixture. Live hosted Google Colab execution
 also remains unverified in the absence of an authenticated Colab browser session.
 
 The release requires Python 3.11 or later. Both distributions declare
@@ -67,7 +92,7 @@ Python 3.11–3.14 environments — plus a clean isolated production PyPI instal
 checks) — use Pillow 13.x (`Pillow>=13.0.0,<14`).
 [Security review](SECURITY.md)
 
-### Shared environment & Streamlit/Pillow conflicts
+### Shared environments and Pillow
 
 Because SatyPDF requires `Pillow>=13.0.0,<14` (excluding `GHSA-78g4-xqwv-q3g8`),
 installing it directly into shared or Anaconda `base` environments that hold
@@ -76,6 +101,12 @@ older Pillow pins can trigger resolver conflicts. In particular, historical
 (`streamlit 1.68.0` uses `pillow<14,>=9.2.0`). Install SatyPDF in a clean
 virtual environment (`python -m venv .venv`) or a dedicated conda environment
 and leave Anaconda `base` untouched.
+
+`resvg-py` remains required to render previously supported saved SVGs.
+Making it optional would remove SVG export from a normal installation and
+would not solve Pillow's WebAssembly compatibility gap. PyCharm and DataSpell remain unverified.
+
+[RC3 cross-platform CI results](https://github.com/satyearth/satypdf/actions/runs/48727425493)
 
 ## Live retrieval investigation
 

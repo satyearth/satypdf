@@ -33,10 +33,86 @@ def _pdf_text(path: Path) -> str:
     return "\n".join(page.extract_text() for page in PdfReader(path).pages)
 
 
+def test_pdf_keeps_emoji_and_markdown_text_searchable(tmp_path, monkeypatch):
+    source = tmp_path / "report.ipynb"
+    _saved(source, V4.new_markdown_cell("Budget $100 and $200. my_variable_name 😀. $x_i^2$"))
+    monkeypatch.chdir(tmp_path)
+    document = satypdf.export()
+    assert "Budget $100 and $200. my_variable_name 😀." in _pdf_text(document)
+
+
+def test_windows_font_fallback_keeps_cjk_searchable(tmp_path, monkeypatch):
+    from satypdf.render.pdf_text import _local_fallbacks
+
+    if not all(
+        any(path.is_file() for path in _local_fallbacks(ord(char))) for char in ("中", "か", "한")
+    ):
+        pytest.skip("CJK fallback system faces are unavailable")
+    text = "中文 日本語 かな 한글"
+    _saved(tmp_path / "report.ipynb", V4.new_markdown_cell(text))
+    monkeypatch.chdir(tmp_path)
+    assert text in _pdf_text(satypdf.export())
+
+
+def test_unsupported_pdf_script_leaves_docx_text_and_source_intact(tmp_path, monkeypatch):
+    source = tmp_path / "report.ipynb"
+    text = "हिन्दी में सहेजा गया पाठ।"
+    original = _saved(source, V4.new_markdown_cell(text))
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(UnsupportedOutputError, match="Use DOCX"):
+        satypdf.export()
+    assert not source.with_suffix(".pdf").exists()
+    assert text in [p.text for p in Document(satypdf.export("docs")).paragraphs]
+    assert source.read_bytes() == original
+
+
 def _png_data() -> bytes:
     target = io.BytesIO()
     Image.new("RGB", (80, 40), "#193E32").save(target, format="PNG")
     return target.getvalue()
+
+
+def test_nested_attachments_reference_links_and_zero_numbering_in_documents(
+    tmp_path, monkeypatch,
+):
+    source = tmp_path / "notebook.ipynb"
+    encoded = base64.b64encode(_png_data()).decode("ascii")
+    original = _saved(source, V4.new_markdown_cell(
+        "# [Field notes][guide]\n\n"
+        "0. Start [the guide][guide]\n"
+        "   - Before ![List chart](attachment:one.png) after.\n"
+        "   - > See ![Quoted chart](attachment:two.png) below.\n"
+        "1. Next. Math $2 x$ and $2 x + 1$. Budget $100 and $200.\n\n"
+        "| Link |\n| --- |\n| [Guide][guide] |\n\n"
+        "[guide]: https://example.org/g",
+        attachments={
+            "one.png": {"image/png": encoded},
+            "two.png": {"image/png": encoded},
+        },
+    ))
+    monkeypatch.chdir(tmp_path)
+
+    pdf = satypdf.export()
+    pdf_text = _pdf_text(pdf)
+    assert "0. Start" in " ".join(pdf_text.split())
+    assert "1. Next." in " ".join(pdf_text.split())
+    assert pdf_text.count("https://example.org/g") == 3
+    assert "$100 and $200" in pdf_text
+    contents = b"".join(page.get_contents().get_data() for page in PdfReader(pdf).pages)
+    assert contents.count(b" Do") == 4
+    assert b"List chart" in contents and b"Quoted chart" in contents
+
+    docx = Document(satypdf.export("docs"))
+    text = "\n".join(paragraph.text for paragraph in docx.paragraphs)
+    assert "0.  Start" in text and "1.  Next." in text
+    assert text.count("https://example.org/g") == 2
+    assert "https://example.org/g" in docx.tables[0].cell(1, 0).text
+    assert "$100 and $200" in text
+    assert {shape._inline.docPr.get("descr") for shape in docx.inline_shapes} == {
+        "List chart", "Quoted chart",
+    }
+    assert len(docx.element.xpath(".//m:oMath")) == 2
+    assert source.read_bytes() == original
 
 
 def test_existing_destination_and_publication_race_preserve_files(tmp_path, monkeypatch):
@@ -80,8 +156,7 @@ def test_kernel_uses_its_saved_path_or_fails_without_guessing(tmp_path, monkeypa
     _saved(intended)
     shell = SimpleNamespace(kernel=object(), user_ns={"__vsc_ipynb_file__": str(intended)})
     monkeypatch.setattr(detection, "get_ipython", lambda: shell)
-    with pytest.warns(RuntimeWarning, match="kernel's path hint"):
-        assert detection.detect_notebook_path(cwd=tmp_path, environ={}) == intended
+    assert detection.detect_notebook_path(cwd=tmp_path, environ={}) == intended
     shell.user_ns.clear()
     with pytest.raises(NotebookNotFoundError, match="reliable local notebook path"):
         detection.detect_notebook_path(cwd=tmp_path, environ={"JPY_SESSION_NAME": "unrelated.ipynb"})

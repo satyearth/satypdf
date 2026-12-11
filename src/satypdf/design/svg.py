@@ -24,6 +24,7 @@ CSS_REFERENCE = re.compile(r"url\(\s*(['\x22]?)(.*?)\1\s*\)", re.IGNORECASE | re
 RASTER_REFERENCE = re.compile(
     r"data:image/(?:png|jpeg|gif|webp);base64,[a-zA-Z0-9+/=\s]+"
 )
+MAX_SVG_CHARS = 24 * 1024 * 1024
 UNSUPPORTED_ELEMENTS = {
     "script", "foreignObject", "animate", "animateColor", "animateMotion",
     "animateTransform", "set", "discard", "switch",
@@ -32,6 +33,8 @@ UNSUPPORTED_ELEMENTS = {
 
 def render_svg_png(source: str) -> bytes:
     """Validate references and render at a bounded size proportional to the chart."""
+    if len(source) > MAX_SVG_CHARS:
+        raise UnsupportedOutputError("Saved SVG exceeds the supported source size.")
     try:
         root = fromstring(STANDARD_DTD.sub("", source), forbid_dtd=True)
     except (ParseError, DefusedXmlException) as exc:

@@ -216,6 +216,11 @@ def verify_notebooks(base, token, root, chart, browser_context):
             run_cell(page)
             target = folder / filename
             wait_for_file(page, target)
+            link = page.locator(".jp-Notebook .jp-CodeCell").last.get_by_role("link", name=filename)
+            link.wait_for()
+            assert link.count() == 1
+            response = page.request.get(link.evaluate("(a) => a.href"))
+            assert response.ok and response.body() == target.read_bytes()
             verify_output(target, charts=chart is not None)
             assert not list(folder.glob(".satypdf-*"))
             if index == 0:
@@ -237,8 +242,13 @@ def verify_notebooks(base, token, root, chart, browser_context):
     live.locator(".jp-OutputArea-output").get_by_text("live probe", exact=True).wait_for()
     assert not nbformat.read(notebook, as_version=4).cells[-2].outputs
     export_cell = run_cell(page)
-    export_cell.locator(".jp-OutputArea-output").get_by_text("NotebookUnsavedError").first.wait_for()
-    assert not notebook.with_suffix(".pdf").exists()
+    export_cell.locator(".jp-OutputArea-output").get_by_text(
+        "Exported", exact=True,
+    ).first.wait_for()
+    target = notebook.with_suffix(".pdf")
+    wait_for_file(page, target)
+    assert sum(p.extract_text().count("live probe") for p in PdfReader(target).pages) == 1
+    target.unlink()
     page.keyboard.press("Control+s")
     for _ in range(60):
         if nbformat.read(notebook, as_version=4).cells[-2].outputs:
@@ -246,10 +256,9 @@ def verify_notebooks(base, token, root, chart, browser_context):
         page.wait_for_timeout(100)
     run_cell(page)
     wait_for_file(page, notebook.with_suffix(".pdf"))
-    assert "live probe" in "\n".join(p.extract_text() for p in PdfReader(
-        notebook.with_suffix(".pdf")).pages)
+    assert sum(p.extract_text().count("live probe") for p in PdfReader(target).pages) == 2
     page.close()
-    print("JupyterLab refused unsaved outputs and exported them after a frontend save.", flush=True)
+    print("JupyterLab exported only the saved outputs before and after a frontend save.", flush=True)
 
 
 def verify_rename(base, token, root, browser_context):
@@ -266,6 +275,37 @@ def verify_rename(base, token, root, browser_context):
     assert not original.with_suffix(".pdf").exists()
     page.close()
     print("JupyterLab recovered a same-directory rename with the existing kernel.", flush=True)
+
+
+def verify_saved_edit(base, token, root, browser_context, *, expect_failure=False):
+    for frontend in ("/lab/tree/", "/notebooks/"):
+        notebook = root / frontend.split("/")[1] / "SavedEdit" / "Café study.ipynb"
+        fixture(notebook, None, live_probe=True)
+        page = editor_page(browser_context, base, token, frontend, root, notebook)
+        live = run_cell(page, -2)
+        live.locator(".jp-OutputArea-output").get_by_text("live probe", exact=True).wait_for()
+        live.locator(".cm-content").click()
+        page.keyboard.press("End")
+        page.keyboard.insert_text("  # edited after execution")
+        page.keyboard.press("Control+s")
+        for _ in range(100):
+            cell = nbformat.read(notebook, as_version=4).cells[-2]
+            if "edited after execution" in cell.source and cell.outputs:
+                break
+            page.wait_for_timeout(100)
+        else:
+            raise AssertionError("The edited cell and its last output were not saved.")
+        export = run_cell(page)
+        if expect_failure:
+            export.get_by_text("NotebookUnsavedError").first.wait_for(timeout=10_000)
+        else:
+            target = notebook.with_suffix(".pdf")
+            wait_for_file(page, target)
+            text = " ".join(p.extract_text() for p in PdfReader(target).pages)
+            assert "edited after execution" in text and "live probe" in text
+        page.close()
+        print(f"{frontend} saved edit: {'reproduced rejection' if expect_failure else 'passed'}",
+              flush=True)
 
 
 def main():
@@ -296,6 +336,7 @@ def main():
                   f"IPykernel {version('ipykernel')}, browser {browser.version}", flush=True)
             if not args.rename_only:
                 verify_notebooks(base, token, root, args.satyart_notebook, context)
+                verify_saved_edit(base, token, root, context)
             verify_rename(base, token, root, context)
             browser.close()
 

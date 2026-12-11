@@ -1,6 +1,10 @@
 # Release security review
 
-## Dependency findings
+## First stable candidate
+
+Version 1.0.0 retains RC3’s local processing, explicit hosted file selection, bounded reads, static rendering and exclusive publication. The generated files contain the notebook content the user selects. Review saved text and image metadata before sharing a document. Existing releases and candidate distributions are retained under dist/history with SHA-256 checksums.
+
+## Historical dependency findings
 
 SatyPDF uses Pillow to parse saved images. PyPI's advisory records for Pillow
 12.3.0 list 13.0.0 as the fixed release. Pillow 13.0.0 requires Python 3.11
@@ -13,14 +17,19 @@ therefore requires Python 3.11 or later and `Pillow>=13.0.0,<14`.
 Python 3.11–3.14 resolved Pillow 13.0.0. The final advisory scans for those
 four Windows environments reported zero known vulnerabilities. The
 workspace development environment was refreshed to the release constraints
-and also passed a fresh audit. The minimum
-IPython version excludes the previously tested Colab pin
-affected by `PYSEC-2023-17`. The development extra also excludes the affected
+and also passed a fresh audit. The historical minimum
+IPython version excluded a Colab pin affected by `PYSEC-2023-17`. The development extra also excludes the affected
 pytest releases identified in the initial scan. Advisory scans cover the
 resolved Python distributions against their published records. They cannot
 establish the safety of arbitrary notebook inputs or native code bundled by
 transitive dependencies.
 [IPython advisory](https://osv.dev/vulnerability/PYSEC-2023-17)
+
+SatyPDF 0.2.3rc1 removes IPython from its install requirements. It reads
+metadata from an already loaded shell and neither installs an older shell
+nor imports one during standalone export. The Pillow security floor stays
+at `13.0.0`. Fresh and upgrade candidate environments on Windows Python
+3.11–3.14 passed `pip check` and `pip-audit` for their resolved packages.
 
 ## Notebook and output handling
 
@@ -33,6 +42,16 @@ transitive dependencies.
   table expansion is bounded before building the presentation grid.
 - Destinations are local, use staged writes, and refuse to replace an existing
   file. The public API can intentionally write to a user-selected local path.
+- Where hard links are unavailable, exclusive creation prevents overwrite.
+  A recoverable write failure or keyboard interrupt removes the incomplete
+  destination. A force-kill or power loss can leave a partial file.
+- RC2 also cleans up when a keyboard interrupt arrives during the initial
+  file-ownership check. Cleanup only unlinks a path that still identifies the
+  exclusively created file.
+- Input checks bound notebook size to 256 MiB and put limits on encoded images,
+  raster pixels, SVG source, table grids, and equations. MIME fallback uses
+  another stored representation and reports the substitution. An unreadable
+  image cannot silently become a plain-text chart description.
 - Output reproduces authored content. Original raster payloads can retain
   embedded metadata. Review private notebook content and original assets
   before sharing an exported document.
@@ -78,3 +97,9 @@ Logs confirm the store was opened. They do not establish whether entries were
 written or changed. Subsequent verification redirected shared storage into a
 disposable workspace profile. Phase 6 did not inspect, modify, or delete
 application data to resolve that uncertainty.
+
+## RC3 review
+
+The Colab picker writes to a temporary file with a package-chosen name. Kaggle requires explicit selection. Both use only the current runtime. Status links use escaped text and percent-encoded relative paths under the notebook directory. Reads reject duplicate JSON keys and check file length and modification time. These checks depend on the filesystem exposing concurrent changes. Existing documents retain exclusive publication protection.
+
+The Windows 3.11 test interpreter initially supplied setuptools 79.0.1. Updating that isolated environment to 84.2.1 cleared its advisory findings. Audits of resolved third-party packages then passed for all four wheel environments. A saved notebook can retain the absolute output path shown by the display hook. Clear that cell output before sharing if the directory name is private.

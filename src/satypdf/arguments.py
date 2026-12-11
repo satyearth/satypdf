@@ -24,6 +24,8 @@ class ExportRequest:
 def parse_export_argument(
     argument: str | None,
     notebook_path: str | Path,
+    *,
+    default_directory: Path | None = None,
 ) -> ExportRequest:
     """Return a normalized format and output path for an export argument."""
     source = Path(notebook_path).expanduser()
@@ -34,22 +36,25 @@ def parse_export_argument(
 
     if argument is None:
         format_ = ExportFormat.PDF
-        output_path = source.with_suffix(".pdf")
     elif not isinstance(argument, str):
         raise UnsupportedFormatError("Export destination must be a filename or format string.")
     elif argument.lower() in {"pdf", "docs"}:
         format_ = _format_from_name(argument)
-        output_path = source.with_suffix(_extension_for(format_))
     else:
         output_path = Path(argument).expanduser()
         suffix = output_path.suffix.lower()
         if suffix not in {".pdf", ".docs", ".docx"}:
             raise UnsupportedFormatError(
-                "Export destination must end in .pdf, .docs, or .docx."
+                "Use satypdf.export() for PDF, satypdf.export(\"docs\") for Word, "
+                "or enter a filename ending in .pdf, .docs, or .docx."
             )
         format_ = _format_from_name(suffix.removeprefix("."))
         output_path = output_path.with_suffix(_extension_for(format_))
+        validate_local_path(output_path)
+        return ExportRequest(format=format_, output_path=output_path)
 
+    directory = source.parent if default_directory is None else default_directory
+    output_path = (directory / source.name).with_suffix(_extension_for(format_))
     validate_local_path(output_path)
     return ExportRequest(format=format_, output_path=output_path)
 

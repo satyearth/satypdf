@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.0.0 — First stable release candidate
+
+- Export saved notebooks to Botanical PDF and DOCX with all six existing calls. Keep the returned path, avoid overwriting documents, and display a single success result in notebook views.
+- Preserve saved edits and reject conflicting notebook identities. Explain execution-count differences briefly. Colab and Kaggle select saved copies explicitly and use writable destinations.
+- Preserve reference links, nested attachments, zero-based lists, currency, identifiers and saved terminal updates. Report unavailable representations and unsupported PDF shaping.
+- Retain interrupted-write cleanup, snapshot checks, the patched Pillow requirement and optional use of the frontend’s existing IPython shell.
+- Real users reported both formats working across all five notebook frontends. See the compatibility guide for independent evidence.
+
+## 0.2.3rc3
+
+- Display one notebook export result with its absolute path and a relative link in supported Jupyter views. Report observed freshness and identity differences.
+- Add explicit saved-file selection in Colab and interactive Kaggle with writable default destinations.
+- Reject duplicate JSON keys and inconsistent reads. Report unsupported right-to-left PDF layout and Indic shaping. Try known system faces on Linux and macOS.
+- Add GitHub Actions tests for Python 3.11–3.14.
+
+## 0.2.3rc2
+
+- Use the editor or kernel's saved notebook path without checking execution
+  history or matching the running export source. Warn about saved-state
+  limits and reject conflicting notebook identities.
+- Restore inline equations such as dollar-delimited `2 x` and `2 x + 1`.
+  Preserve reference-link destinations, nested attachments and ordered lists
+  that start at zero.
+- Clean up the exclusively created destination when the initial ownership
+  check is interrupted.
+
+## 0.2.3rc1
+
+- Recognize saved source edits with an already recorded execution, and
+  recheck the same notebook during a concurrent frontend save.
+- Use the frontend's loaded shell when present. Standalone and explicit-path
+  exports no longer need IPython.
+- Support exclusive destination writes on filesystems without hard links.
+- Preserve currency, identifiers, nested inline formatting, and saved
+  terminal updates. Exclude cells dedicated to exporting and displaying the
+  output path. Warn when using an alternate saved representation.
+- Improve searchable PDF text for common emoji and CJK text with Windows
+  fallback fonts. Add bounded notebook, image, SVG, and equation input checks.
+
 ## 0.2.2
 
 - Streamline the README around the six export variants, PDF and DOCX previews,

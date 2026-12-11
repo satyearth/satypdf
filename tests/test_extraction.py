@@ -6,7 +6,7 @@ import nbformat
 import pytest
 
 from satypdf.errors import NotebookReadError
-from satypdf.extraction import EXPORT_CELL_TAG, extract_notebook
+from satypdf.extraction import EXPORT_CELL_TAG, extract_notebook, is_export_only
 
 
 def write_notebook(path: Path, cells: list[dict[str, Any]]) -> None:
@@ -126,7 +126,7 @@ def test_only_standalone_export_cells_are_automatically_omitted(tmp_path: Path) 
     assert [cell.source for cell in notebook.cells] == [cell.source for cell in cells[1:]]
 
 
-@pytest.mark.parametrize("content", ["[]", "null", "{}"])
+@pytest.mark.parametrize("content", ['{"cells":[1],"cells":[],"metadata":{},"nbformat":4,"nbformat_minor":5}', "[]", "null", "{}"])
 def test_invalid_notebook_structure_reports_a_read_error(tmp_path: Path, content: str) -> None:
     path = tmp_path / "invalid.ipynb"
     path.write_text(content, encoding="utf-8")
@@ -134,3 +134,15 @@ def test_invalid_notebook_structure_reports_a_read_error(tmp_path: Path, content
     with pytest.raises(NotebookReadError, match="valid saved notebook"):
         extract_notebook(path)
 
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import satypdf\noutput = satypdf.export()\nprint(output)",
+        "output = satypdf.export('report.docs')\nprint(str(output))",
+        "print(satypdf.export('pdf'))",
+        "result = satypdf.export()\nresult",
+    ],
+)
+def test_output_path_reporting_is_export_only(source):
+    assert is_export_only(source)
+    assert not is_export_only(source + "\nprint('published figures')")

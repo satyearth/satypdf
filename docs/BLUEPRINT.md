@@ -19,8 +19,8 @@ order, and each code cell's saved outputs follow that cell.
 | `docs/` | Design, compatibility, security and progress records |
 | `dist/` | Locally generated wheel and source distribution, excluded from Git |
 
-The package runs on Python 3.11 or later. IPython supplies local kernel
-context, and nbformat reads and validates saved notebooks. Markdown-it-py
+The package runs on Python 3.11 or later. It reads kernel context from IPython
+when the frontend already loaded it. nbformat validates saved notebooks. Markdown-it-py
 and Pygments provide Markdown parsing and syntax highlighting. Pillow,
 defusedxml and resvg-py validate or prepare images. Matplotlib MathText and
 latex2mathml handle equations. ReportLab writes PDF, and python-docx writes
@@ -34,8 +34,8 @@ project.
   and publish complete documents without overwriting an existing destination.
 - `detection.py`: Resolve an explicit saved path, the active kernel's validated
   local path, or the only notebook in a standalone process's directory.
-- `notebook_context.py`: Interpret current execution metadata and recent
-  IPython history. Reject a saved snapshot that conflicts with kernel evidence.
+- `notebook_context.py`: Read editor and kernel identity clues available in the
+  running process. Cell IDs can corroborate a path or reveal a conflict.
 - `extraction.py`: Validate the saved notebook, retain cells in source order,
   omit standalone export calls and explicitly tagged export cells, and retain
   the original MIME bundles for the remaining saved outputs.
@@ -114,13 +114,17 @@ URL, authentication, deployment, and session details vary; hosted notebook
 environments may not expose that API to the kernel at all. Querying it would
 also add implicit network behavior.
 
-Discovery resolves saved files only. A local VS Code cell URI can supply the
-current path. Jupyter Notebook and JupyterLab send the executing cell ID, which
-is checked against the code in the saved file at the launch path. If the
-Jupyter launch path disappears, only a single neighboring file with the
-matching saved cell may be used. A recent recorded execution missed by the
-saved copy causes an explicit error. The checked snapshot is passed directly
-to extraction and its MIME bundles remain intact. [Jupyter cell execution](https://raw.githubusercontent.com/jupyterlab/jupyterlab/main/packages/cells/src/widget.ts)
+Discovery resolves saved files only. A local VS Code cell URI supplies the
+active editor path. Jupyter's kernel launch path usually identifies the
+notebook. A live cell ID saved only in a different neighboring notebook
+signals a conflict. If the launch path disappears, a uniquely matching saved
+cell can identify an in-folder rename. An unknown cell ID alone is compatible
+with a new, unsaved cell in the selected notebook.
+
+The exporter reads one valid snapshot from the selected path. It warns when the last identifiable execution count differs from disk. A normal result uses the notebook display hook once. Explicit hosted selection and default output folders live in hosted.py. Feedback formatting lives in feedback.py. Export source, execution history,
+and frontend save timing do not gate export of a valid snapshot. If a
+snapshot is temporarily unreadable, a bounded retry waits for the same path
+to change. [Jupyter cell execution](https://raw.githubusercontent.com/jupyterlab/jupyterlab/main/packages/cells/src/widget.ts)
 [VS Code execution metadata](https://raw.githubusercontent.com/microsoft/vscode-jupyter/main/src/kernels/execution/cellExecution.ts)
 
 The exporter uses metadata in the kernel process. It does not open a server
@@ -158,9 +162,10 @@ different filename once the first output exists.
   `.pdf`, `.docs`, and `.docx`.
 - `.docs` is normalized to `.docx`; unknown or missing extensions fail
   explicitly.
-- A destination is created after the renderer finishes. Exclusive publication
-  uses rename on Windows and a hard link on POSIX. An existing destination is
-  an error. Temporary staging is cleaned after success or failure.
+- Rendering finishes before publication starts. Windows uses a no-replace
+  rename and POSIX prefers a hard link. Filesystems without hard links use
+  exclusive creation and remove an incomplete copy on a handled interruption.
+  A process kill or power loss can leave a partial copy on that fallback.
 
 ## Privacy and security
 
@@ -193,39 +198,4 @@ the reason for the Python minimum, and the local data boundaries.
 
 ## Verification and limits
 
-Windows `0.2.1` release verification covered Python 3.11.18, 3.12.10,
-3.13.18 and 3.14.10. All 73 tests passed in each environment, including clean
-wheel installations, clean production PyPI installation (`satypdf==0.2.1`),
-SHA-256 verification across PyPI and GitHub Release `v0.2.1` artifacts,
-offline six-call API checks, edge-case API checks, Ruff, `pip check`, Twine
-strict checks on the `0.2.1` wheel and source distribution, README Markdown and
-external URL checks, and isolated `pip-audit` scans across all runtime
-environments and `pyproject.toml` dependencies. Visual verification covers the
-regenerated two-page PDF showcases, a six-page complex stress-test PDF, OOXML
-plus headless Edge visual renders of all DOCX showcases and stress-test pages,
-and repeatable collision-free local execution plus self-export of
-`satypdf.ipynb`. Native Microsoft Word COM automation timed out at 25s, so
-interactive Microsoft Word pagination confirmation for the updated DOCX renders
-remains pending. Existing releases, tags, and local distribution archives
-remain preserved.
-
-Real saved-file export was verified on Windows in Jupyter Notebook, JupyterLab
-and VS Code Jupyter. Linux, macOS and hosted Colab and Kaggle remain unverified.
-Live content is unsupported. Save the notebook with its outputs before export.
-Interactive charts need a static MIME representation. MathText and editable
-Word equations each cover a subset of TeX. PDF glyph coverage depends on
-the bundled and fallback fonts. [Compatibility matrix](COMPATIBILITY.md)
-
-## Completed phases and roadmap
-
-The package foundation, Botanical V2 design, PDF engine, DOCX engine, platform
-compatibility, `v0.1.0` release, post-`v0.1.0` document structure and layout
-optimization, GitHub releases through `v0.2.2`, and production PyPI
-publication of `satypdf 0.2.1` and `satypdf 0.2.2` are complete. See the
-[progress record](PROGRESS.md) for post-publication verification.
-
-Future verification can extend to Linux, macOS and hosted notebooks. Any
-future live-content work needs a supported frontend mechanism consistent
-with local processing. The [progress record](PROGRESS.md) details the
-completed checks and publication steps.
-
+The first stable candidate builds on RC3. The extraction and rendering engines retain the validated Botanical layout. Local discovery resolves the saved editor document. Hosted adapters request an explicitly selected saved copy. For platform evidence, see [compatibility](COMPATIBILITY.md). For earlier milestones and release checks, see [progress](PROGRESS.md).

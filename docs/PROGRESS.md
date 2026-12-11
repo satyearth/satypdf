@@ -221,3 +221,65 @@ manually published to [PyPI](https://pypi.org/project/satypdf/0.2.2/) on
   environment. `pip check` and all six offline export calls passed, including
   filename collision protection and saved notebook preservation.
 
+## Phase 10 — v0.2.3 release candidate
+
+- Reproduced false unsaved errors in Jupyter Notebook and JupyterLab when
+  users saved edited code alongside its last output. Verified the saved-edit
+  fix, genuine unsaved-output rejection, and same-directory rename recovery
+  in real local frontends.
+- Reproduced the same v0.2.2 error in VS Code. Candidate unit coverage
+  passed with VS Code metadata. The live candidate rerun could not finish
+  connecting its isolated kernel.
+- Removed the mandatory IPython dependency and tested the no-hard-link
+  publication fallback with concurrent writers and injected interruptions.
+- Added regressions for currency, identifiers, nested formatting, progress
+  output, MIME alternatives, export-only cells, and searchable PDF glyphs.
+  Inspected PDF renders and a read-only Word copy of the synthetic fixture.
+- Verified isolated Windows wheels on Python 3.11–3.14, including upgrades
+  from 0.2.1 and 0.2.2. See [compatibility](COMPATIBILITY.md) for the
+  remaining platform and font limits.
+- Prepared an unpublished `0.2.3rc1` for real-user testing. The final release
+  and tag await approval.
+
+### RC2 saved-notebook reliability
+
+- A Windows Jupyter Notebook user reported a running-cell mismatch in RC1.
+  Reproduced it in notebooks created in Jupyter Notebook and JupyterLab.
+  The active and saved cell IDs matched. The running destination differed
+  from the last saved source.
+- Reproduced the exact error in VS Code Jupyter and verified RC2 with the
+  installed wheel and a local loopback Jupyter kernel. VS Code's active cell
+  URI identified the saved file independently of its stored cell ID.
+- RC2 reads the identified disk snapshot and reports freshness as a warning.
+  Both frontends exported from newly added and edited export cells. Covered
+  conflicting identities, unreadable saves, recovery after rename, and
+  source preservation with regressions.
+- Verified reorder, deletion, restart, and repeated exports in newly created
+  Jupyter Notebook and JupyterLab notebooks. All six export variants passed
+  in both frontends with concurrent notebooks. Ruff, 100 tests, and
+  `pip check` passed on Windows Python 3.12.10.
+- Verified numeric inline math, Markdown references, nested image
+  attachments, and zero-based list numbering in generated PDF and DOCX.
+  Inspected the PDF and a read-only copy rendered by Word.
+- Rechecked Windows font fallback and tested explicit PDF failures for
+  unsupported scripts, with the original text preserved in DOCX. Fixed
+  cleanup when interruption occurs at the start of exclusive publication.
+- Prepared `0.2.3rc2` for real-user testing. Publication remains pending.
+
+### RC3 production audit
+
+- Continued from RC2 commit `378fb39`. A bare notebook export displays one result. Assigning the returned path keeps the cell quiet. Explicit-source conflicts and observed changes to saved execution counts issue warnings.
+- JupyterLab 4.6.7 and Notebook 7.6.6 on Windows passed all six variants with concurrent kernels. The browser retrieved the exact document bytes from each link. Saved edits, output freshness and rename recovery passed.
+- VS Code Jupyter 2025.9.1 exported both formats with the installed RC3 wheel and a local Python 3.12.14 kernel. Each export displayed one rich status. Both documents contained the active notebook's saved content with another notebook in the same directory. The source retained its original empty outputs.
+- The local suite passed 104 tests. A separate synthetic fixture preserved real Pandas Styler and MultiIndex data, NumPy arrays, Rich and tqdm streams, and a static Plotly chart in both formats.
+- Colab and Kaggle selection use the current runtime. Adapter tests passed locally. The browser host did not expose an authenticated hosted session. JupyterLite and complex-script PDF shaping remain unsupported.
+- Existing release artifacts are retained. Final publication awaits real-user approval.
+
+- All 12 GitHub Actions combinations passed. Fresh Windows wheel installs and upgrades from RC2 passed offline exports and dependency checks, including dedicated conda. Visually inspected the synthetic PDF page and the corresponding native page image from a read-only Word copy.
+- Built twice from separate tracked-source trees with Hatchling 1.33.0 and SOURCE_DATE_EPOCH=1580601600. Strict Twine validation, archive member comparisons and wheel RECORD verification passed.
+
+## First stable candidate
+
+Version 1.0.0 descends from RC3 at fb139f2, including the RC1 and RC2 fixes. The user reported successful PDF and DOCX exports in all five notebook frontends. Independent local frontend, adapter and cross-platform evidence is recorded in COMPATIBILITY.md. The stable candidate shortens the freshness warning and Colab picker prompt and adds the installation and usage guide. Main integration, tagging and publication await approval.
+
+Stable validation passed 106 local tests, Ruff, all 12 OS/Python matrix jobs, upgrades from published 0.2.1 and 0.2.2, pip check and the third-party dependency audit. All six wheel calls preserved saved contents offline and refused collisions. Visually reviewed the PDF and a read-only Microsoft Word rendering. Two tracked-source builds matched byte for byte and passed strict Twine and archive checks. [Validation run](https://github.com/satyearth/satypdf/actions/runs/48785124569)

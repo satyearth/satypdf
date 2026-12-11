@@ -5,7 +5,7 @@
   network access.
 - Never execute notebook cells during export. Preserve saved cell order and all
   saved output data; report content that cannot be read instead of dropping it.
-- Keep the public export API and filename rules documented in `README.md`.
+- Keep the six public calls and filename rules in `README.md`. Keep installation, platform workflows and troubleshooting in `docs/USAGE.md`. Record user-reported results separately from independent verification.
 - Use only the permanent Botanical design system. Do not add a theme selector.
 - Keep notebook discovery, extraction, argument parsing, design tokens, PDF
   rendering, and DOCX rendering in separate modules.
