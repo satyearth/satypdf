@@ -41,7 +41,7 @@ dev = ["pytest>=9.0.3,<10", "ruff>=0.6,<1", "pypdf>=6,<7"]
 Homepage = "https://github.com/satyearth/satypdf"
 Repository = "https://github.com/satyearth/satypdf"
 Changelog = "https://github.com/satyearth/satypdf/blob/main/CHANGELOG.md"
-Documentation = "https://github.com/satyearth/satypdf/blob/main/docs/BLUEPRINT.md"
+Documentation = "https://github.com/satyearth/satypdf/blob/main/docs/USAGE.md"
 
 [tool.hatch.build]
 dev-mode-dirs = ["src"]
