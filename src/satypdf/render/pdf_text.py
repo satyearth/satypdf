@@ -2,6 +2,8 @@
 
 import os
 import re
+import sys
+import unicodedata
 from copy import copy
 from functools import lru_cache
 from itertools import groupby
@@ -69,11 +71,21 @@ def _local_fallbacks(codepoint: int) -> tuple[Path, ...]:
             else ("msyh.ttc", "simsun.ttc", "malgun.ttf")
         )
         return tuple(root / "Fonts" / name for name in names)
+    if sys.platform.startswith("linux"):
+        return (Path("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"),)
+    if sys.platform == "darwin":
+        return (Path("/Library/Fonts/Arial Unicode.ttf"),)
     return ()
 
 
 @lru_cache(maxsize=5120)
 def _font_for(font: str, character: str) -> str:
+    if unicodedata.bidirectional(character) in {"R", "AL", "RLE", "RLO", "RLI"} or (
+        character == "\u200d" or 0x0900 <= ord(character) <= 0x0DFF
+    ):
+        raise UnsupportedOutputError(
+            "This PDF text needs script shaping or bidirectional layout. Use DOCX for this text."
+        )
     if character in "\n\r\t" or ord(character) in pdfmetrics.getFont(font).face.charWidths:
         return font
     mono = font.startswith(BOTANICAL.code_font)

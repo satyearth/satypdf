@@ -45,21 +45,33 @@ def extract_notebook(path: str | Path) -> ExtractedNotebook:
     return extract_snapshot(resolved_path, notebook)
 
 
+def _unique_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON key in saved notebook.")
+        result[key] = value
+    return result
+
+
 def read_saved_notebook(notebook_path: Path) -> tuple[Path, nbformat.NotebookNode]:
     try:
         resolved_path = notebook_path.resolve(strict=True)
         with resolved_path.open("rb") as source:
-            size = os.fstat(source.fileno()).st_size
+            before = os.fstat(source.fileno())
+            size = before.st_size
             if size > MAX_NOTEBOOK_BYTES:
                 raise NotebookReadError(f"Saved notebook exceeds 256 MiB: {notebook_path}.")
             payload = source.read(min(size + 1, MAX_NOTEBOOK_BYTES))
-            if source.read(1):
+            after = os.fstat(source.fileno())
+            if len(payload) != size or after.st_size != size or after.st_mtime_ns != before.st_mtime_ns:
                 raise NotebookReadError(f"Saved notebook changed while reading: {notebook_path}.")
-        notebook = nbformat.reads(payload.decode("utf-8"), as_version=4)
+        notebook = nbformat.reads(payload.decode("utf-8-sig"), as_version=4, object_pairs_hook=_unique_keys)
         nbformat.validate(notebook)
     except (
         AttributeError,
         OSError,
+        RecursionError,
         TypeError,
         UnicodeError,
         ValueError,
